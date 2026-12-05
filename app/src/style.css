@@ -29,12 +29,14 @@
   --card-base: #121a33;
   --hero-base: #0f1630;
   --topbar: rgba(11, 16, 32, .72);
+  color-scheme: dark;
   --navbar: #141a2e;
   --on-hero: #fff;
   --on-hero-muted: rgba(255, 255, 255, .6);
   --chip-bg: rgba(0, 0, 0, .25);
 }
 [data-theme=light] {
+  color-scheme: light;
   --bg: #f4f6fb;
   --bg2: #e8edf8;
   --surface: rgba(255, 255, 255, .78);
