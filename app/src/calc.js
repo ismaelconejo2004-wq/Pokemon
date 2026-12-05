@@ -3,9 +3,10 @@
 import {calculate, Generations, Pokemon, Move, Field} from '@smogon/calc';
 import {
   esc, typeBadge, catBadge, spriteImg, STATS, STAT_SHORT, getSets, importTeam, loadTeams, datalist, bus, goTab,
-  toast, natureLabel, TYPES, TYPE_ES, toID, typeVars, TYPE_COLORS, MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName,
-  translateCalcDesc,
+  toast, natureLabel, TYPES, iconHTML, TYPE_ES, toID, typeVars, TYPE_COLORS, MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName,
+  translateCalcDesc, getLearnset, dex,
 } from './data.js';
+import {REF, refSets, setSpeed, calcPokemon} from './meta.js';
 
 // Los campos muestran nombres en castellano, pero el motor trabaja con los nombres en inglés.
 const resolveIn = (table, text, exists) => {
@@ -56,7 +57,23 @@ export function initCalc(el) {
       <div class="card"><h3 id="res2-title">Movimientos de P2</h3><div class="movebtns" id="res2"></div></div>
     </div>
     <div class="calc-main" id="calc-main"></div>
-    <div class="calc-cols">
+    <div class="calc-tools">
+      <div class="card"><h3>¿A quién debilito?</h3>
+        <p class="small muted" style="margin-top:0">Prueba el ataque seleccionado arriba contra los Pokémon más usados (con sus builds de Smogon cuando hay datos).</p>
+        <div class="row"><select id="ko-ref">${Object.entries(REF).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
+          <button class="primary small" id="ko-run">Calcular</button></div>
+        <div id="ko-out"></div></div>
+      <div class="card"><h3>Comparativa de velocidad</h3>
+        <p class="small muted" style="margin-top:0">Tus Pokémon (con mejoras, Pañuelo, Viento Afín y parálisis) frente a los más usados con su build habitual.</p>
+        <div class="row"><select id="spd-ref">${Object.entries(REF).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
+        <div id="spd-out"></div></div>
+    </div>
+    <div class="seg mobile-only" id="calc-view">
+      <label><input type="radio" name="calcview" value="p1" checked>Pokémon 1</label>
+      <label><input type="radio" name="calcview" value="field">Campo</label>
+      <label><input type="radio" name="calcview" value="p2">Pokémon 2</label>
+    </div>
+    <div class="calc-cols" data-view="p1">
       <div id="panel1"></div>
       <div class="card fieldpanel" id="fieldpanel"></div>
       <div id="panel2"></div>
@@ -86,6 +103,9 @@ export function initCalc(el) {
     });
   }
   window.addEventListener('teams-changed', refreshTeamSelects);
+  root.querySelector('#calc-view').addEventListener('change', e => { root.querySelector('.calc-cols').dataset.view = e.target.value; });
+  root.querySelector('#ko-run').addEventListener('click', runKO);
+  root.querySelector('#spd-ref').addEventListener('change', () => updateSpeeds());
   setGen(9, true);
   for (const s of [1, 2]) {
     loadPanel(s, {species: DEFAULTS[s], moves: []}, false);
@@ -252,9 +272,33 @@ async function selectSpecies(s, name, autoload) {
     p.querySelector('.setsel').value = '0';
     loadPanel(s, builds[0].set, false);
   } else if (autoload) {
-    loadPanel(s, {species: sp.name, ability: sp.abilities?.[0] || '', level: 100, moves: []}, false);
+    const moves = await autoMoves(sp);
+    if (p.dataset.species !== sp.name) return;
+    loadPanel(s, {species: sp.name, ability: sp.abilities?.[0] || '', level: 100, moves}, false);
   }
   recalc();
+}
+
+// Sin builds: elige 4 ataques potentes (mejor STAB por tipo y después cobertura) de su lista de movimientos.
+async function autoMoves(sp) {
+  try {
+    const ls = await getLearnset(sp.name);
+    if (!ls) return [];
+    const phys = sp.baseStats.atk >= sp.baseStats.spa;
+    const BAD = new Set(['explosion', 'selfdestruct', 'mistyexplosion', 'finalgambit', 'memento', 'futuresight', 'doomdesire', 'skyattack', 'solarbeam', 'solarblade', 'focuspunch', 'hyperbeam', 'gigaimpact', 'meteorbeam', 'electroshot', 'dreameater', 'belch', 'lastresort', 'synchronoise', 'steelbeam', 'mindblown', 'chloroblast', 'rollout', 'iceball', 'outrage', 'thrash', 'petaldance', 'uproar', 'focusblast', 'dynamicpunch', 'zapcannon', 'inferno']);
+    const cands = [...ls.all].map(id => dex.moves.get(id)).filter(m => m?.exists && !m.isNonstandard && m.basePower > 0 && m.category !== 'Status' && !BAD.has(m.id) && !m.multihit)
+      .map(m => {
+        const acc = m.accuracy === true || !m.accuracy ? 100 : m.accuracy;
+        let score = m.basePower * acc / 100 * ((m.category === 'Physical') === phys ? 1 : 0.6) * (m.recoil ? 0.9 : 1);
+        if (sp.types.includes(m.type)) score *= 1.5;
+        return {m, score};
+      }).sort((a, b) => b.score - a.score);
+    const picked = [], types = new Set();
+    for (const t of sp.types) { const c = cands.find(c => c.m.type === t); if (c) { picked.push(c.m.name); types.add(t); } }
+    for (const c of cands) { if (picked.length >= 4) break; if (!types.has(c.m.type)) { picked.push(c.m.name); types.add(c.m.type); } }
+    for (const c of cands) { if (picked.length >= 4) break; if (!picked.includes(c.m.name)) picked.push(c.m.name); }
+    return picked.slice(0, 4);
+  } catch { return []; }
 }
 
 async function refreshSetSelect(s, speciesName) {
@@ -464,6 +508,9 @@ function recalc() {
     s2.forEach((b, i) => b.classList.toggle('selected', i === selectedMove[2]));
   }
   explicitPick = false;
+  const rSide = results[1].includes(r) ? 1 : 2;
+  lastMain = r ? {side: rSide, idx: results[rSide].indexOf(r), sets, field: f} : null;
+  updateSpeeds(sets, mons, f);
   const main = root.querySelector('#calc-main');
   const spe1 = finalSpeed(mons[1], sets[1], f.side1), spe2 = finalSpeed(mons[2], sets[2], f.side2);
   const speedTxt = spe1 === spe2 ? `Empate de velocidad (${spe1})`
@@ -489,6 +536,71 @@ function flatDamage(r) {
   if (Array.isArray(d) && Array.isArray(d[0])) return d.map(x => x.join(', ')).map(x => `[${x}]`);
   return d;
 }
+// ---------- Herramientas: KO contra los más usados y velocidades ----------
+let lastMain = null;
+const refCache = {};
+const getRef = kind => (refCache[kind] ||= refSets(kind));
+let lastSpeedArgs = null;
+
+async function updateSpeeds(sets, mons, f) {
+  if (sets) lastSpeedArgs = {sets, mons, f};
+  if (!lastSpeedArgs) return;
+  const out = root.querySelector('#spd-out');
+  if (genNum !== 9) { out.innerHTML = '<p class="muted small">Disponible en la generación 9.</p>'; return; }
+  const kind = root.querySelector('#spd-ref').value;
+  const refs = await getRef(kind);
+  const {sets: st, mons: ms, f: fld} = lastSpeedArgs;
+  const mine = [1, 2].map(s => ({mine: s, species: st[s].species, v: finalSpeed(ms[s], st[s], fld['side' + s]), note: `P${s}`}));
+  const rows = [...refs.map(r => ({species: r.species, v: setSpeed(r.set), note: toID(r.set.item) === 'choicescarf' ? 'Pañuelo' : (r.smogon ? '' : 'aprox.')})), ...mine]
+    .sort((a, b) => b.v - a.v);
+  const lvlNote = st[1].level !== REF[kind].level ? `<p class="small" style="color:var(--yellow)">Ojo: tus Pokémon están a nivel ${st[1].level} y la lista a nivel ${REF[kind].level}.</p>` : '';
+  out.innerHTML = `${lvlNote}<div class="speedlist">${rows.map(r => `<div class="spd${r.mine ? ' mine' : ''}">
+    <span class="v">${r.v}</span>${iconHTML(r.species)}<span class="n">${esc(r.species)}</span><span class="muted small">${esc(r.note)}</span></div>`).join('')}</div>
+    <p class="small muted" style="margin-bottom:0">${rows.filter(r => !r.mine && r.v < mine[0].v).length} de ${refs.length} son más lentos que ${esc(st[1].species)}.</p>`;
+}
+
+async function runKO() {
+  const out = root.querySelector('#ko-out');
+  if (genNum !== 9) { out.innerHTML = '<p class="muted small">Disponible en la generación 9.</p>'; return; }
+  if (!lastMain || lastMain.idx < 0) { out.innerHTML = '<p class="muted small">Elige primero un ataque con daño.</p>'; return; }
+  const {side, idx, sets, field: f} = lastMain;
+  const set = sets[side];
+  const moveNameEN = set.moves[idx];
+  const kind = root.querySelector('#ko-ref').value;
+  out.innerHTML = '<p class="muted small">Calculando…</p>';
+  const refs = await getRef(kind);
+  const attacker = makePokemon(set);
+  const fieldOpts = {gameType: f.gameType, weather: f.weather, terrain: f.terrain, attackerSide: f['side' + side], defenderSide: {}};
+  const rows = [];
+  for (const r of refs) {
+    try {
+      const def = calcPokemon(r.set);
+      const move = new Move(gen, moveNameEN, {isCrit: set.crits[idx], hits: set.hits[idx], ability: set.ability, item: set.item, species: set.species});
+      const res = calculate(gen, attacker.clone(), def, move, new Field(fieldOpts));
+      const [lo, hi] = safeRange(res);
+      const hp = def.maxHP();
+      let ko = {n: 0, chance: 0, text: ''};
+      try { ko = res.kochance(); } catch {}
+      rows.push({species: r.species, lo: lo / hp * 100, hi: hi / hp * 100, n: ko.n || 99, chance: ko.chance ?? 0, text: ko.text, smogon: r.smogon});
+    } catch { /* especie sin datos en el motor */ }
+  }
+  rows.sort((a, b) => b.hi - a.hi);
+  const ohko = rows.filter(r => r.n === 1 && r.chance >= 1).length;
+  const ohkoMaybe = rows.filter(r => r.n === 1 && r.chance < 1).length;
+  const twohko = rows.filter(r => r.n === 2).length;
+  const col = r => r.hi >= 100 ? 'var(--bad)' : r.hi >= 50 ? '#fb923c' : 'var(--good)';
+  out.innerHTML = `<div class="ko-summary">
+      <div><b>${ohko}</b><span>KO seguro de un golpe</span></div><div><b>${ohkoMaybe}</b><span>KO posible de un golpe</span></div>
+      <div><b>${twohko}</b><span>KO en 2 golpes</span></div><div><b>${rows.length - ohko - ohkoMaybe - twohko}</b><span>Aguantan más</span></div></div>
+    <p class="small muted">${esc(set.species)} usando <b>${esc(moveName(moveNameEN))}</b>:</p>
+    <div class="table-wrap" style="max-height:420px"><table class="moves ko-table"><tbody>${rows.map(r => `<tr>
+      <td class="mn">${iconHTML(r.species)} ${esc(r.species)}${r.smogon ? '' : ' <span class="muted small">(aprox.)</span>'}</td>
+      <td style="width:40%"><div class="bar"><i style="width:${Math.min(100, r.hi)}%;background:${col(r)};color:${col(r)}"></i></div></td>
+      <td class="num">${r.lo.toFixed(1)}–${r.hi.toFixed(1)}%</td>
+      <td class="small">${esc(translateCalcDesc(r.text || ''))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small muted" style="margin-bottom:0">Sin trampas ni pantallas en el lado rival. "(aprox.)": sin build de Smogon, se usa un reparto genérico.</p>`;
+}
+
 function finalSpeed(mon, set, side) {
   let v = boosted(mon.rawStats.spe, set.boosts.spe || 0);
   if (toID(set.item) === 'choicescarf') v = Math.floor(v * 1.5);

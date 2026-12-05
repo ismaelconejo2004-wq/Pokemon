@@ -5,6 +5,8 @@ import {
   effectiveness, datalist, bus, goTab, toID, statColor, typeVars, catBadge, itemIconHTML, TYPE_ES,
   MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, NATURE_ES,
 } from './data.js';
+import {analyzeTeam, suggestTeammates, FORMAT_NAME, detectFormat} from './meta.js';
+import {teamLink, decodeTeamLink, teamImage} from './share.js';
 
 let root;
 let teams = [];
@@ -54,12 +56,18 @@ export function initTeam(el) {
           </div>
           <div class="row" style="margin-top:10px">
             <button class="primary" id="tb-export">📋 Copiar equipo (Showdown)</button>
+            <button id="tb-share">🔗 Compartir enlace</button>
+            <button id="tb-image">🖼️ Descargar imagen</button>
             <button id="tb-dup">Duplicar</button>
             <button class="danger" id="tb-del">Borrar equipo</button>
           </div>
           <div class="slots" id="tb-slots" style="margin-top:12px"></div>
         </div>
         <div id="tb-editor"></div>
+        <div class="editor">
+          <div class="card"><h3>Revisión del equipo <span class="muted small" id="tb-fmt" style="text-transform:none;letter-spacing:0"></span></h3><div id="tb-review"></div></div>
+          <div class="card"><h3>Compañeros sugeridos</h3><div id="tb-suggest"></div></div>
+        </div>
         <div class="editor">
           <div class="card"><h3>Texto para exportar</h3>
             <textarea id="tb-text" rows="16" readonly></textarea>
@@ -97,10 +105,36 @@ export function initTeam(el) {
     if (b) { activeTeam = +b.dataset.team; activeSlot = 0; render(); }
   });
   root.querySelector('#tb-name').addEventListener('input', e => { team().name = e.target.value; persist(); renderTeamList(); });
-  root.querySelector('#tb-format').addEventListener('input', e => { team().format = e.target.value; persist(); });
+  root.querySelector('#tb-format').addEventListener('input', e => { team().format = e.target.value; persist(); scheduleReview(); });
   root.querySelector('#tb-export').addEventListener('click', () => {
     if (!team().mons.some(Boolean)) { toast('El equipo está vacío'); return; }
     copyText(exportTeam(team().mons));
+  });
+  root.querySelector('#tb-share').addEventListener('click', async () => {
+    if (!team().mons.some(Boolean)) { toast('El equipo está vacío'); return; }
+    const url = await teamLink(team());
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({title: team().name, text: `Mi equipo "${team().name}" en PokéTools`, url}); return; } catch { /* cancelado */ }
+    }
+    copyText(url);
+    toast('Enlace copiado: quien lo abra podrá importar tu equipo');
+  });
+  root.querySelector('#tb-image').addEventListener('click', async () => {
+    if (!team().mons.some(Boolean)) { toast('El equipo está vacío'); return; }
+    toast('Generando imagen…');
+    const blob = await teamImage(team());
+    if (!blob) { toast('No se ha podido generar la imagen'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (team().name || 'equipo').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g, '') + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  root.querySelector('#tb-suggest').addEventListener('click', e => {
+    const b = e.target.closest('[data-suggest]');
+    if (!b) return;
+    const sug = lastSuggestions[+b.dataset.suggest];
+    if (sug) bus.dispatchEvent(new CustomEvent('team-add', {detail: sug.set}));
   });
   root.querySelector('#tb-dup').addEventListener('click', () => {
     const t = JSON.parse(JSON.stringify(team()));
@@ -120,6 +154,51 @@ export function initTeam(el) {
   render();
   ready = true;
   pending.splice(0).forEach(fn => fn());
+  importFromHash();
+}
+
+// Equipo recibido por enlace (#team/…).
+async function importFromHash() {
+  const m = location.hash.match(/^#team\/(.+)$/);
+  if (!m) return;
+  history.replaceState(null, '', '#team');
+  const t = await decodeTeamLink(m[1]);
+  if (!t) { toast('El enlace del equipo no es válido'); return; }
+  teams.push({id: Date.now(), name: t.name, format: t.format, mons: t.mons.map(x => (x ? fillSet(x) : null))});
+  activeTeam = teams.length - 1; activeSlot = 0;
+  persist(); render();
+  toast(`Equipo "${t.name}" importado desde el enlace`);
+}
+bus.addEventListener('team-hash', () => { if (ready) importFromHash(); });
+
+// ---------- Revisión (avisos + legalidad) y sugerencias ----------
+let reviewTimer, lastSuggestions = [];
+function scheduleReview() {
+  clearTimeout(reviewTimer);
+  reviewTimer = setTimeout(renderReview, 250);
+}
+async function renderReview() {
+  const t = team();
+  const fmt = detectFormat(t.format);
+  root.querySelector('#tb-fmt').textContent = `· reglas de ${FORMAT_NAME[fmt]}`;
+  const notes = await analyzeTeam(t);
+  if (t !== team()) return;
+  const ICON = {error: '⛔', warn: '⚠️', info: 'ℹ️', ok: '✅'};
+  root.querySelector('#tb-review').innerHTML = `<div class="notes">${notes.map(n =>
+    `<div class="note ${n.level}"><span>${ICON[n.level]}</span><span>${esc(n.text)}</span></div>`).join('')}</div>
+    <p class="small muted" style="margin-bottom:0">La legalidad se comprueba de forma aproximada según el formato escrito arriba (OU, Ubers, UU, VGC, Monotype, National Dex…). Showdown hace la comprobación oficial al importar.</p>`;
+  const {problem, list} = await suggestTeammates(t);
+  if (t !== team()) return;
+  lastSuggestions = list;
+  const sug = root.querySelector('#tb-suggest');
+  if (!t.mons.some(Boolean)) { sug.innerHTML = '<p class="muted">Añade algún Pokémon y te sugeriré compañeros que cubran sus debilidades.</p>'; return; }
+  if (t.mons.every(Boolean)) { sug.innerHTML = '<p class="muted">El equipo está completo. Si quieres cambiar a alguien, quítalo y aquí verás alternativas.</p>'; return; }
+  sug.innerHTML = `${problem.length ? `<p class="small muted" style="margin-top:0">Tu equipo flojea contra: ${problem.map(x => typeBadge(x, true)).join(' ')}</p>` : ''}
+    ${list.length ? `<div class="suggestions">${list.map((c, i) => `<div class="suggestion">
+      ${spriteImg(c.species)}<div class="grow"><b>${esc(c.species)}</b><div class="small muted">${esc(c.reasons.join(' · '))}</div></div>
+      <button class="small" data-suggest="${i}">＋ Añadir</button></div>`).join('')}</div>`
+      : '<p class="muted">No hay sugerencias claras: el equipo está bastante equilibrado.</p>'}
+    <p class="small muted" style="margin-bottom:0">Elegidos entre los Pokémon más usados de ${detectFormat(t.format) === 'vgc' ? 'VGC' : 'OU'}.</p>`;
 }
 
 const team = () => teams[activeTeam];
@@ -151,6 +230,7 @@ function renderSlots() {
 function renderOutput() {
   root.querySelector('#tb-text').value = exportTeam(team().mons);
   renderAnalysis();
+  scheduleReview();
 }
 
 // ---------- Editor de un Pokémon ----------

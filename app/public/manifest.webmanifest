@@ -1,0 +1,21 @@
+{
+  "name": "PokéTools — Pokédex, Calculadora y Team Builder",
+  "short_name": "PokéTools",
+  "description": "Pokédex en castellano con builds competitivas, calculadora de daño y Team Builder compatible con Pokémon Showdown.",
+  "lang": "es",
+  "start_url": "./#pokedex",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Calculadora de daño", "url": "./#calc"},
+    {"name": "Mis equipos", "url": "./#team"},
+    {"name": "Tabla de tipos", "url": "./#types"}
+  ]
+}

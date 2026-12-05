@@ -7,6 +7,10 @@
   <meta name="description" content="Pokédex en castellano con builds competitivas, calculadora de daño y Team Builder compatible con Pokémon Showdown." />
   <meta name="theme-color" content="#0b1020" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23fff' stroke='%23111' stroke-width='8'/><path d='M4 50a46 46 0 0 1 92 0z' fill='%23ef4444' stroke='%23111' stroke-width='8'/><circle cx='50' cy='50' r='13' fill='%23fff' stroke='%23111' stroke-width='8'/></svg>" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PokéTools" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -26,25 +30,44 @@
       <span>Poké<b>Tools</b></span>
     </a>
     <nav class="tabs" id="tabs">
-      <button data-tab="pokedex" class="active">
-        <svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 4.4 12.4l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0 0 11 4zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>
-        <span>Pokédex</span></button>
-      <button data-tab="calc">
-        <svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
-        <span>Calculadora</span></button>
-      <button data-tab="team">
-        <svg viewBox="0 0 24 24"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.7 0-1.4.1-2 .3 1.2.9 2 2.2 2 3.7v2h6v-2c0-2.2-2.7-4-6-4z"/></svg>
-        <span>Team Builder</span></button>
+      <button data-tab="pokedex" class="active"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 4.4 12.4l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0 0 11 4zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg><span>Pokédex</span></button>
+      <button data-tab="search"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h10v2H4zm0 6h7v2H4zm15.5-5a3.5 3.5 0 0 1 2.9 5.4l1.6 1.6-1.4 1.4-1.6-1.6A3.5 3.5 0 1 1 19.5 12zm0 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg><span>Buscador</span></button>
+      <button data-tab="types"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z" opacity=".9"/></svg><span>Tipos</span></button>
+      <button data-tab="calc"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><span>Calculadora</span></button>
+      <button data-tab="team"><svg viewBox="0 0 24 24"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.7 0-1.4.1-2 .3 1.2.9 2 2.2 2 3.7v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span>Equipos</span></button>
     </nav>
+    <div class="top-actions">
+      <button class="icon-btn hidden" id="install-btn" title="Instalar como app">⬇ Instalar</button>
+      <button class="icon-btn" id="theme-btn" title="Cambiar tema claro/oscuro (tecla T)"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.5 5.5 0 0 1 12.4 3.1C12.3 3 12.1 3 12 3z"/></svg></button>
+      <button class="icon-btn" id="help-btn" title="Atajos de teclado (tecla ?)">?</button>
+    </div>
   </header>
   <main>
     <section id="tab-pokedex" class="tab active"></section>
+    <section id="tab-search" class="tab"></section>
+    <section id="tab-types" class="tab"></section>
     <section id="tab-calc" class="tab"></section>
     <section id="tab-team" class="tab"></section>
   </main>
   <footer class="footer-note">
     Datos de Pokémon Showdown, Smogon y PokéAPI · Pokémon y sus nombres son marcas de Nintendo, Game Freak y The Pokémon Company. Web hecha por fans.
   </footer>
+  <div id="help" class="modal hidden" role="dialog" aria-label="Atajos de teclado">
+    <div class="modal-box">
+      <div class="row"><h2 class="grow" style="margin:0">Atajos de teclado</h2><button class="icon-btn" data-close>✕</button></div>
+      <div class="keys">
+        <kbd>/</kbd><span>Ir al buscador de la pestaña actual</span>
+        <span><kbd>1</kbd>–<kbd>5</kbd></span><span>Cambiar de pestaña (Pokédex, Buscador, Tipos, Calculadora, Equipos)</span>
+        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Pokémon anterior / siguiente en la ficha</span>
+        <kbd>F</kbd><span>Añadir o quitar de favoritos</span>
+        <kbd>S</kbd><span>Ver la versión variocolor (shiny)</span>
+        <kbd>T</kbd><span>Cambiar entre tema claro y oscuro</span>
+        <kbd>Esc</kbd><span>Volver a la lista / cerrar</span>
+        <kbd>?</kbd><span>Mostrar esta ayuda</span>
+      </div>
+      <p class="small muted">Consejo: en el móvil puedes instalar PokéTools como una app desde el menú del navegador («Añadir a pantalla de inicio») y usarla sin conexión.</p>
+    </div>
+  </div>
   <div id="toast"></div>
   <script type="module" src="./src/main.js"></script>
 </body>

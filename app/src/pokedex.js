@@ -3,7 +3,9 @@ import {
   dex, esc, allSpecies, getSpecies, typeBadge, catBadge, iconHTML, itemIconHTML, spriteImg, artworkImg, defensiveMatchups,
   getLearnset, setsFor, exportSet, copyText, STATS, STAT_ES, calcStat, statColor, TYPES, TYPE_ES, bus, goTab, toID, datalist,
   typeVars, spriteURLs, MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, evoCondition, NATURE_ES, TYPE_COLORS,
+  speciesES, speciesNameES, searchSpecies, loadEncounters, GROWTH_ES, toast,
 } from './data.js';
+import {favorites, isFavorite, toggleFavorite, history as viewHistory, pushHistory, shiny, setShiny} from './prefs.js';
 
 let root, gridEl, detailEl, searchEl, listEl;
 let current = null;
@@ -30,6 +32,7 @@ export function initPokedex(el) {
         <label class="toggle"><input type="checkbox" id="dex-formes" checked> Formas</label>
       </div>
       <div class="type-filter" id="dex-types">${TYPES.map(t => `<button class="type sm t-${t}" data-type="${t}" style="min-width:74px">${TYPE_ES[t]}</button>`).join('')}</div>
+      <div id="dex-quick"></div>
       <div class="dex-count" id="dex-count"></div>
       <div id="dex-grid" class="dex-grid"></div>
       <button id="dex-more" class="more hidden">Mostrar más Pokémon</button>
@@ -63,6 +66,10 @@ export function initPokedex(el) {
     renderGrid();
   });
   root.querySelector('#dex-more').addEventListener('click', () => appendGrid());
+  root.querySelector('#dex-quick').addEventListener('click', e => {
+    const b = e.target.closest('[data-species]');
+    if (b) openSpecies(b.dataset.species);
+  });
   gridEl.addEventListener('click', e => {
     const b = e.target.closest('[data-species]');
     if (b) openSpecies(b.dataset.species);
@@ -74,19 +81,32 @@ export function initPokedex(el) {
   if (hash[0] === '#pokedex' && hash[1]) openSpecies(hash[1]);
 }
 
+let fuzzy = false;
 function filtered() {
   const q = searchEl.value.trim().toLowerCase();
   const genIdx = root.querySelector('#dex-gen').value;
   const formes = root.querySelector('#dex-formes').checked;
-  const qid = toID(q);
-  return allSpecies().filter(s => {
+  const pool = new Set(allSpecies().filter(s => {
     if (!formes && s.forme && !q) return false;
     if (typeFilter && !s.types.includes(typeFilter)) return false;
     if (genIdx !== '') { const [a, b] = GENS[+genIdx]; if (s.num < a || s.num > b) return false; }
-    if (!q) return true;
-    if (/^\d+$/.test(q)) return s.num === +q;
-    return toID(s.name).includes(qid);
-  });
+    return true;
+  }));
+  fuzzy = false;
+  if (!q) return [...pool];
+  if (/^\d+$/.test(q)) return [...pool].filter(s => s.num === +q);
+  const res = searchSpecies(q, pool);
+  fuzzy = res.fuzzy;
+  return res.list;
+}
+
+function renderQuick() {
+  const el = root.querySelector('#dex-quick');
+  const favs = favorites().filter(getSpecies), hist = viewHistory().filter(getSpecies);
+  const show = !searchEl.value.trim() && (favs.length || hist.length);
+  const row = (title, list) => list.length ? `<div class="quick-row"><span class="quick-title">${title}</span>
+    <div class="chips">${list.map(n => `<span class="chip" data-species="${esc(n)}">${iconHTML(n)} ${esc(n)}</span>`).join('')}</div></div>` : '';
+  el.innerHTML = show ? `<div class="quick">${row('★ Favoritos', favs)}${row('🕘 Vistos hace poco', hist.slice(0, 10))}</div>` : '';
 }
 
 let currentList = [];
@@ -94,7 +114,9 @@ function renderGrid() {
   currentList = filtered();
   shown = 0;
   gridEl.innerHTML = currentList.length ? '' : '<p class="muted" style="grid-column:1/-1;text-align:center">No hay resultados. Prueba con otro nombre.</p>';
-  root.querySelector('#dex-count').textContent = `${currentList.length} Pokémon`;
+  root.querySelector('#dex-count').innerHTML = fuzzy && currentList.length
+    ? `¿Quizás buscabas…? <span class="muted">(${currentList.length} parecidos)</span>` : `${currentList.length} Pokémon`;
+  renderQuick();
   appendGrid();
 }
 function gridSprite(name) {
@@ -109,7 +131,7 @@ function appendGrid() {
     <button class="dex-card" data-species="${esc(s.name)}" style="${typeVars(s.types)}">
       <span class="num">#${String(s.num).padStart(4, '0')}</span>
       <div class="pic">${gridSprite(s.name)}</div>
-      <div class="nm">${esc(s.name)}</div>
+      <div class="nm">${esc(s.name)}</div>${speciesNameES(s) !== s.name ? `<div class="nm-es">${esc(speciesNameES(s))}</div>` : ''}
       <div class="tps">${s.types.map(t => typeBadge(t, true)).join('')}</div>
     </button>`).join(''));
   shown += next.length;
@@ -120,6 +142,7 @@ function showList() {
   listEl.classList.remove('hidden');
   detailEl.classList.add('hidden');
   current = null;
+  renderQuick();
 }
 
 export async function openSpecies(name) {
@@ -129,7 +152,9 @@ export async function openSpecies(name) {
   listEl.classList.add('hidden');
   detailEl.classList.remove('hidden');
   history.replaceState(null, '', '#pokedex/' + encodeURIComponent(sp.name));
+  pushHistory(sp.name);
   detailEl.innerHTML = renderDetail(sp);
+  renderEncounters(sp);
   window.scrollTo({top: 0, behavior: 'smooth'});
   renderLearnset(sp);
   renderBuilds(sp);
@@ -137,6 +162,7 @@ export async function openSpecies(name) {
 
 // ---------- Ficha ----------
 function renderDetail(sp) {
+  const es = speciesES(sp);
   const total = STATS.reduce((a, k) => a + sp.baseStats[k], 0);
   const abilities = Object.entries(sp.abilities).map(([slot, name]) => `
     <div class="ability">
@@ -157,17 +183,30 @@ function renderDetail(sp) {
     ${next ? `<button class="small" data-goto="${esc(next.name)}">#${next.num} ${esc(next.name)} ›</button>` : ''}
   </div>
   <div class="hero" style="${typeVars(sp.types)}">
-    <div class="art">${artworkImg(sp.name)}</div>
+    <div class="art">${artworkImg(sp.name, '', shiny())}${shiny() ? '<span class="shiny-badge">✨ Variocolor</span>' : ''}</div>
     <div class="info">
-      <div class="num">#${String(sp.num).padStart(4, '0')}</div>
+      <div class="hero-top">
+        <div class="num">#${String(sp.num).padStart(4, '0')}${es?.k ? ` · ${esc(es.k)}` : ''}${es?.l === 1 ? '<span class="tag">Legendario</span>' : es?.l === 2 ? '<span class="tag">Singular</span>' : ''}</div>
+        <div class="hero-btns">
+          <button class="icon-btn${shiny() ? ' on' : ''}" data-action="shiny" title="Ver variocolor (tecla S)">✨</button>
+          <button class="icon-btn${isFavorite(sp.name) ? ' on' : ''}" data-action="fav" title="Añadir a favoritos (tecla F)">${isFavorite(sp.name) ? '★' : '☆'}</button>
+        </div>
+      </div>
       <h2>${esc(sp.name)}</h2>
+      ${speciesNameES(sp) !== sp.name ? `<div class="es-name">${esc(speciesNameES(sp))}</div>` : ''}
       <div class="types">${sp.types.map(t => typeBadge(t)).join('')}${status}</div>
+      ${es?.d ? `<p class="flavor">“${esc(es.d)}”</p>` : ''}
       <div class="facts">
         <div class="fact"><span>Tier Smogon</span><b>${esc(sp.tier || '—')}</b></div>
         ${sp.doublesTier ? `<div class="fact"><span>Tier dobles</span><b>${esc(sp.doublesTier)}</b></div>` : ''}
         <div class="fact"><span>Peso</span><b>${String(sp.weightkg).replace('.', ',')} kg</b></div>
         <div class="fact"><span>Género</span><b>${genderText(sp)}</b></div>
         <div class="fact"><span>Total estadísticas</span><b>${total}</b></div>
+        ${es ? `<div class="fact"><span>Ratio de captura</span><b>${es.c} <small class="muted">(${(es.c / 3 / 255 * 100).toFixed(1).replace('.', ',')}% con Poké Ball)</small></b></div>
+        ${es.h ? `<div class="fact"><span>Ciclos de huevo</span><b>${es.h}</b></div>` : ''}
+        ${es.f !== null ? `<div class="fact"><span>Amistad base</span><b>${es.f}</b></div>` : ''}
+        <div class="fact"><span>Crecimiento</span><b>${GROWTH_ES[es.g] || '—'}</b></div>
+        ${es.e ? `<div class="fact"><span>EVs que da</span><b>${Object.entries(es.e).map(([k, v]) => `${v} ${STAT_ES[k]}`).join(', ')}</b></div>` : ''}` : ''}
         ${sp.requiredItem ? `<div class="fact"><span>Objeto necesario</span><b>${itemIconHTML(sp.requiredItem)} ${esc(itemName(sp.requiredItem))}</b></div>` : ''}
       </div>
       ${formes.length > 1 ? `<div class="formes">${formes.map(f => `<span class="chip${f === sp.name ? ' on' : ''}" data-goto="${esc(f)}">${esc(f)}</span>`).join('')}</div>` : ''}
@@ -182,6 +221,7 @@ function renderDetail(sp) {
       <div class="card"><h3>Habilidades</h3>${abilities}</div>
       <div class="card"><h3>Debilidades y resistencias</h3>${renderMatchups(sp.types)}
         <p class="small muted" style="margin:12px 0 0">Calculado con sus tipos (sin contar habilidades como Levitación).</p></div>
+      <div class="card"><h3>Dónde encontrarlo</h3><div id="encounters"><p class="muted">Cargando…</p></div></div>
     </div>
     <div class="col">
       <div class="card"><h3>Estadísticas base</h3>
@@ -373,12 +413,59 @@ function buildCard(b, i) {
   </div>`;
 }
 
+async function renderEncounters(sp) {
+  const data = await loadEncounters();
+  const el = detailEl.querySelector('#encounters');
+  if (!el || current !== sp) return;
+  const e = !sp.forme && data[sp.num];
+  if (!e) {
+    el.innerHTML = `<p class="muted" style="margin:0">No hay datos de captura en estado salvaje${sp.forme ? ' para esta forma' : ''}. Puede que se obtenga por evolución, evento, intercambio o en juegos recientes (PokéAPI aún no incluye Escarlata/Púrpura).</p>`;
+    return;
+  }
+  el.innerHTML = `<p class="small muted" style="margin-top:0">Último juego con datos: <b style="color:var(--text)">${esc(e.v)}</b></p>
+    <div class="encounters">${e.l.map(([loc, lv]) => `<div class="enc"><span>${esc(loc)}</span><span class="muted">Nv. ${esc(lv)}</span></div>`).join('')}</div>
+    ${e.o.length ? `<p class="small muted" style="margin-bottom:0">También aparece en: ${esc(e.o.join(' · '))}</p>` : ''}
+    <p class="small muted" style="margin-bottom:0">Los nombres de lugares recientes pueden aparecer en inglés.</p>`;
+}
+
+function navigate(dir) {
+  if (!current) return;
+  const list = allSpecies().filter(s => !s.forme);
+  const i = list.findIndex(s => s.num === current.num);
+  const next = list[i + dir];
+  if (next) openSpecies(next.name);
+}
+function favToggle() {
+  if (!current) return;
+  const on = toggleFavorite(current.name);
+  toast(on ? `★ ${current.name} añadido a favoritos` : `${current.name} quitado de favoritos`);
+  const b = detailEl.querySelector('[data-action=fav]');
+  if (b) { b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; }
+}
+function shinyToggle() {
+  if (!current) return;
+  setShiny(!shiny());
+  const art = detailEl.querySelector('.hero .art');
+  art.innerHTML = artworkImg(current.name, '', shiny()) + (shiny() ? '<span class="shiny-badge">✨ Variocolor</span>' : '');
+  detailEl.querySelector('[data-action=shiny]')?.classList.toggle('on', shiny());
+}
+bus.addEventListener('dex-key', e => {
+  if (!current || detailEl.classList.contains('hidden')) return;
+  if (e.detail === 'prev') navigate(-1);
+  if (e.detail === 'next') navigate(1);
+  if (e.detail === 'fav') favToggle();
+  if (e.detail === 'shiny') shinyToggle();
+  if (e.detail === 'back') { showList(); history.replaceState(null, '', '#pokedex'); }
+});
+
 function onDetailClick(e) {
   const go = e.target.closest('[data-goto]');
   if (go) { openSpecies(go.dataset.goto); return; }
   const act = e.target.closest('[data-action]');
   if (act) {
     if (act.dataset.action === 'back') { showList(); history.replaceState(null, '', '#pokedex'); return; }
+    if (act.dataset.action === 'fav') { favToggle(); return; }
+    if (act.dataset.action === 'shiny') { shinyToggle(); return; }
     if (!current) return;
     const sp = current;
     const set = buildsShown[0]?.set || {species: sp.name, ability: sp.abilities[0], moves: []};

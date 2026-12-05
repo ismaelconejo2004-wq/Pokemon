@@ -15,6 +15,15 @@ Web con todo lo necesario para jugar y montar equipos competitivos de Pokémon, 
    (objeto, habilidad, teratipo, naturaleza, EVs/IVs con estadísticas finales, movimientos) y
    **copia el equipo en formato Showdown** con un clic. También importa equipos pegando texto.
    Incluye análisis de debilidades, cobertura ofensiva y velocidades del equipo.
+   Revisa la **legalidad del formato** (OU, VGC, Ubers, Monotype…) y da **avisos** (debilidades compartidas, sin trampas,
+   sin control de velocidad…), **sugiere compañeros**, y permite **compartir el equipo por enlace** o **exportarlo como imagen**.
+4. **Buscador** – movimientos, habilidades y objetos (en castellano o inglés) y qué Pokémon los aprenden o tienen.
+5. **Tabla de tipos** interactiva: defensa (uno o dos tipos), ataque y tabla completa.
+
+Extras: búsqueda con nombres y formas en castellano y tolerante a erratas, favoritos e historial, datos extra
+en la Pokédex (ratio de captura, ciclos de huevo, EVs que da, descripción, dónde encontrarlo), en la calculadora
+**"¿A quién debilito?"** contra los Pokémon más usados y **comparativa de velocidad**, botón de variocolor, tema
+claro/oscuro, atajos de teclado (pulsa `?`), diseño adaptado al móvil e instalable como app (funciona sin conexión).
 
 ## Estructura
 

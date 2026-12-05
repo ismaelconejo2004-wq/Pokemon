@@ -5,7 +5,7 @@ import {Sets, Team} from '@pkmn/sets';
 export {MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, evoCondition, translateCalcDesc} from './i18n.js';
 
 export const dex = Dex.forGen(9);
-export const toID = s => ('' + (s ?? '')).toLowerCase().replace(/[^a-z0-9]+/g, '');
+export const toID = s => ('' + (s ?? '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 export const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground',
   'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
@@ -65,33 +65,35 @@ export function itemIconHTML(item) {
   const i = Icons.getItem(item);
   return `<span class="iicon" style="${i.style}"></span>`;
 }
-// Lista de URLs de sprite a probar en orden (animado → estático moderno → gen5).
-export function spriteURLs(species) {
+// Lista de URLs de sprite a probar en orden (animado → estático → PokéAPI).
+export function spriteURLs(species, shiny = false) {
   const urls = [];
-  try { urls.push(Sprites.getPokemon(species, {gen: 'ani'}).url); } catch {}
-  try { urls.push(Sprites.getPokemon(species, {gen: 'gen5'}).url); } catch {}
-  try { urls.push(Sprites.getDexPokemon(species).url); } catch {}
+  try { urls.push(Sprites.getPokemon(species, {gen: 'ani', shiny}).url); } catch {}
+  try { urls.push(Sprites.getPokemon(species, {gen: 'gen5', shiny}).url); } catch {}
+  try { urls.push(Sprites.getDexPokemon(species, {shiny}).url); } catch {}
   // Respaldo: sprites de PokéAPI (sólo formas base, indexadas por número de Pokédex).
   const sp = dex.species.get(species);
-  if (sp?.exists && !sp.forme && sp.num > 0) urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${sp.num}.png`);
+  if (sp?.exists && !sp.forme && sp.num > 0) {
+    urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${shiny ? 'shiny/' : ''}${sp.num}.png`);
+  }
   return [...new Set(urls)];
 }
 // Ilustración oficial (PokéAPI) para las formas base; para el resto, sprites de Showdown.
-export function artworkURLs(species) {
+export function artworkURLs(species, shiny = false) {
   const sp = dex.species.get(species);
   const urls = [];
   if (sp?.exists && !sp.forme && sp.num > 0) {
-    urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${sp.num}.png`);
+    urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${sp.num}.png`);
   }
-  try { urls.push(Sprites.getDexPokemon(species).url); } catch {}
-  return [...new Set([...urls, ...spriteURLs(species)])];
+  try { urls.push(Sprites.getDexPokemon(species, {shiny}).url); } catch {}
+  return [...new Set([...urls, ...spriteURLs(species, shiny)])];
 }
-export function artworkImg(species, attrs = '') {
-  const urls = artworkURLs(species);
+export function artworkImg(species, attrs = '', shiny = false) {
+  const urls = artworkURLs(species, shiny);
   return `<img src="${esc(urls[0])}" data-fallback="${esc(JSON.stringify(urls.slice(1)))}" alt="${esc(species)}" ${attrs} onerror="window.__spriteFallback(this)">`;
 }
-export function spriteImg(species, attrs = '') {
-  const urls = spriteURLs(species);
+export function spriteImg(species, attrs = '', shiny = false) {
+  const urls = spriteURLs(species, shiny);
   const rest = esc(JSON.stringify(urls.slice(1)));
   return `<img src="${esc(urls[0])}" data-fallback="${rest}" alt="${esc(species)}" loading="lazy" ${attrs} onerror="window.__spriteFallback(this)">`;
 }
@@ -371,4 +373,74 @@ export function calcStat(stat, base, iv = 31, ev = 0, level = 100, nature = null
 export function statColor(v) {
   const h = Math.min(v, 200) / 200 * 140;
   return `hsl(${h}, 75%, 50%)`;
+}
+
+// ---------- Datos extra de especies en castellano (PokéAPI) ----------
+import DEX_ES from '../dex-es.json';
+export const speciesES = sp => (sp && sp.num > 0 ? DEX_ES[sp.num] : null) || null;
+export const loadEncounters = () => import('../encounters-es.json').then(m => m.default);
+export const GROWTH_ES = {1: 'Lento', 2: 'Medio', 3: 'Rápido', 4: 'Parabólico', 5: 'Errático', 6: 'Fluctuante'};
+
+// Nombres de formas en castellano (para mostrar y para buscar).
+const FORME_ES = {
+  Mega: 'Mega', 'Mega-X': 'Mega X', 'Mega-Y': 'Mega Y', 'Mega-Z': 'Mega Z', Alola: 'de Alola', Galar: 'de Galar',
+  Hisui: 'de Hisui', Paldea: 'de Paldea', 'Paldea-Combat': 'de Paldea (combativa)', 'Paldea-Blaze': 'de Paldea (ardiente)',
+  'Paldea-Aqua': 'de Paldea (acuática)', Gmax: 'Gigamax', Wash: 'Lavado', Heat: 'Calor', Frost: 'Frío', Fan: 'Ventilador',
+  Mow: 'Corte', Therian: 'Tótem', Origin: 'Origen', 'Rapid-Strike': 'Fluido', 'Single-Strike': 'Brusco', Crowned: 'Suprema',
+  Shadow: 'Jinete Espectral', Ice: 'Jinete Glacial', Sky: 'Cielo', Attack: 'Ataque', Defense: 'Defensa', Speed: 'Velocidad',
+  Wellspring: 'Máscara Fuente', Hearthflame: 'Máscara Horno', Cornerstone: 'Máscara Cimiento', Bloodmoon: 'Luna Carmesí',
+  Terastal: 'Teracristal', Stellar: 'Astral', Black: 'Negro', White: 'Blanco', Dusk: 'Crepuscular', Midnight: 'Nocturna',
+  'Dusk-Mane': 'Melena Crepuscular', 'Dawn-Wings': 'Alas del Alba', Ultra: 'Ultra', Eternamax: 'Dinamax Infinito',
+  Primal: 'Primigenio', Resolute: 'Brío', Pirouette: 'Danza', Sunny: 'Sol', Rainy: 'Lluvia', Snowy: 'Nieve',
+  School: 'Banco', Busted: 'Descubierta', Hangry: 'Voraz', Noice: 'Cara Deshielo', Zen: 'Daruma', 'Galar-Zen': 'Daruma de Galar',
+  F: 'Hembra', M: 'Macho', Antique: 'Genuina', Artisan: 'Artesana', Masterpiece: 'Obra Maestra', Hero: 'Heroica',
+  Complete: 'Completa', '10%': '10%', Unbound: 'Desatado', Sandy: 'Arena', Trash: 'Basura', 'Low-Key': 'Grave',
+  'Original': 'Original', Starter: 'Compañero', 'Four': 'Familia de Cuatro', Roaming: 'Andante', Curly: 'Curvada',
+  Droopy: 'Lánguida', Stretchy: 'Recta', 'Blue-Striped': 'Raya Azul', 'White-Striped': 'Raya Blanca',
+};
+export function formeES(sp) {
+  if (!sp?.forme) return '';
+  return FORME_ES[sp.forme] || sp.forme.replace(/-/g, ' ');
+}
+/** Nombre en castellano para mostrar (sólo si difiere del oficial en inglés). */
+export function speciesNameES(sp) {
+  const base = speciesES(sp)?.n || sp.baseSpecies;
+  return sp.forme ? `${base} ${formeES(sp)}` : base;
+}
+
+// ---------- Búsqueda con tolerancia a erratas ----------
+let searchIdx;
+function searchIndex() {
+  if (searchIdx) return searchIdx;
+  searchIdx = allSpecies().map(s => ({s, keys: [toID(s.name), toID(speciesNameES(s)), toID(s.baseSpecies + formeES(s))]}));
+  return searchIdx;
+}
+export function levenshtein(a, b) {
+  if (a === b) return 0;
+  const prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let last = prev[0]; prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, last + (a[i - 1] === b[j - 1] ? 0 : 1));
+      last = tmp;
+    }
+  }
+  return prev[b.length];
+}
+/** Devuelve {list, fuzzy}: coincidencias exactas por subcadena o, si no hay, las más parecidas. */
+export function searchSpecies(query, pool = null) {
+  const q = toID(query);
+  const idx = pool ? searchIndex().filter(e => pool.has(e.s)) : searchIndex();
+  if (!q) return {list: idx.map(e => e.s), fuzzy: false};
+  const exact = idx.filter(e => e.keys.some(k => k.includes(q)));
+  if (exact.length) {
+    // Primero los que empiezan por el texto buscado.
+    exact.sort((a, b) => (b.keys.some(k => k.startsWith(q)) - a.keys.some(k => k.startsWith(q))));
+    return {list: exact.map(e => e.s), fuzzy: false};
+  }
+  const max = Math.max(1, Math.floor(q.length / 3));
+  const scored = idx.map(e => ({s: e.s, d: Math.min(...e.keys.map(k => levenshtein(q, k.slice(0, q.length + 1))))}))
+    .filter(x => x.d <= max).sort((a, b) => a.d - b.d);
+  return {list: scored.map(x => x.s), fuzzy: true};
 }
