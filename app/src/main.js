@@ -95,3 +95,16 @@ document.getElementById('install-btn').addEventListener('click', async () => {
 
 const start = location.hash.slice(1).split('/')[0] || 'pokedex';
 show(start);
+
+// Móvil: algunos navegadores de Android (barra de navegación con botones) dibujan la página
+// por debajo de la barra del sistema. Medimos la parte tapada y subimos la barra de pestañas.
+function fitNavLift() {
+  const vv = window.visualViewport;
+  const hidden = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--nav-lift', Math.round(hidden) + 'px');
+}
+fitNavLift();
+window.addEventListener('resize', fitNavLift);
+window.addEventListener('orientationchange', fitNavLift);
+window.visualViewport?.addEventListener('resize', fitNavLift);
+window.visualViewport?.addEventListener('scroll', fitNavLift);

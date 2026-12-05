@@ -1,6 +1,6 @@
 // Service worker de PokéTools: permite usar la web sin conexión e instalarla como app.
-// mxb1lnr6 se sustituye en cada compilación para renovar la caché.
-const VERSION = 'poketools-mxb1lnr6';
+// mxb1p22j se sustituye en cada compilación para renovar la caché.
+const VERSION = 'poketools-mxb1p22j';
 const RUNTIME = 'poketools-runtime';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
 
