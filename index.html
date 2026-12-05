@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PokéTools — Pokédex, Calculadora y Team Builder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23fff' stroke='%23222' stroke-width='8'/><path d='M4 50a46 46 0 0 1 92 0z' fill='%23e3350d' stroke='%23222' stroke-width='8'/><circle cx='50' cy='50' r='13' fill='%23fff' stroke='%23222' stroke-width='8'/></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Poké<span>Tools</span></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="pokedex" class="active">Pokédex</button>
+      <button data-tab="calc">Calculadora de daño</button>
+      <button data-tab="team">Team Builder</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-pokedex" class="tab active"></section>
+    <section id="tab-calc" class="tab"></section>
+    <section id="tab-team" class="tab"></section>
+  </main>
+  <div id="toast"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
