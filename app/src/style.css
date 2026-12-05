@@ -580,66 +580,91 @@ kbd { display: inline-block; min-width: 26px; text-align: center; padding: 3px 7
 @media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
 
 /* ==========================================================================
-   Estilo "tintado": fondos oscuros con texto y bordes de color vivo.
-   El modo oscuro forzado de algunos navegadores móviles (p. ej. Samsung Internet)
-   oscurece los fondos claros o saturados, pero respeta los fondos oscuros y el
-   texto claro: así la web se ve igual con o sin él.
+   Estilo vivo y resistente al modo oscuro forzado.
+   Fondos de color intenso (tonos joya) + bordes, texto y brillo de color vivo.
+   Si el navegador oscurece los fondos (Samsung Internet), el color sigue en
+   los bordes, el brillo y el texto, así que la web no se queda "apagada".
    ========================================================================== */
-.t-Normal{--tc:#c4c6c0}.t-Fire{--tc:#ff6b3d}.t-Water{--tc:#4fa3ff}.t-Grass{--tc:#62d043}
-.t-Electric{--tc:#ffd43b}.t-Ice{--tc:#74e4ff}.t-Fighting{--tc:#ff9d3a}.t-Poison{--tc:#c27bff}
-.t-Ground{--tc:#e0a05a}.t-Flying{--tc:#a8ccff}.t-Psychic{--tc:#ff6b9e}.t-Bug{--tc:#c4d62f}
-.t-Rock{--tc:#d9cf98}.t-Ghost{--tc:#b78ae0}.t-Dragon{--tc:#8492ff}.t-Dark{--tc:#c2a99f}
-.t-Steel{--tc:#8fd0e6}.t-Fairy{--tc:#ff9cf2}.t-Stellar{--tc:#5fe3d0}.t-\?\?\?{--tc:#8fc4b4}
+.t-Normal{--tc:#b5b9a8}.t-Fire{--tc:#ff5a2c}.t-Water{--tc:#3d8bff}.t-Grass{--tc:#3fcf4a}
+.t-Electric{--tc:#ffcc00}.t-Ice{--tc:#3fdcff}.t-Fighting{--tc:#ff8a1f}.t-Poison{--tc:#b04dff}
+.t-Ground{--tc:#e0913f}.t-Flying{--tc:#7fb2ff}.t-Psychic{--tc:#ff4f8b}.t-Bug{--tc:#a8d11a}
+.t-Rock{--tc:#d4c27a}.t-Ghost{--tc:#9b6bff}.t-Dragon{--tc:#5b6cff}.t-Dark{--tc:#a1887f}
+.t-Steel{--tc:#5fc4e0}.t-Fairy{--tc:#ff7ae6}.t-Stellar{--tc:#2ee6c8}.t-\?\?\?{--tc:#68a090}
 
 .type, table.typechart .vt {
   --tc0: var(--tc, #9aa3b5);
-  background: color-mix(in srgb, var(--tc0) 20%, #0d1222);
-  color: color-mix(in srgb, var(--tc0) 70%, #fff);
-  border: 1px solid color-mix(in srgb, var(--tc0) 55%, transparent);
-  text-shadow: none;
-  box-shadow: 0 0 14px -6px var(--tc0);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc0) 78%, #0b0f1e), color-mix(in srgb, var(--tc0) 48%, #0b0f1e));
+  color: #fff; font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--tc0) 80%, #fff);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 3px 14px -3px color-mix(in srgb, var(--tc0) 85%, transparent);
 }
 [data-theme=light] .type, [data-theme=light] table.typechart .vt {
-  background: color-mix(in srgb, var(--tc0) 16%, #fff);
-  color: color-mix(in srgb, var(--tc0) 55%, #111827);
-  border-color: color-mix(in srgb, var(--tc0) 60%, transparent);
-  box-shadow: none;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc0) 92%, #fff), color-mix(in srgb, var(--tc0) 80%, #000));
+  border-color: color-mix(in srgb, var(--tc0) 70%, #000);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 10px -4px color-mix(in srgb, var(--tc0) 90%, transparent);
 }
-.type-filter .type.on, .type-picker .type.on { background: color-mix(in srgb, var(--tc0) 38%, #0d1222); }
-[data-theme=light] .type-filter .type.on, [data-theme=light] .type-picker .type.on { background: color-mix(in srgb, var(--tc0) 32%, #fff); }
+.type-filter .type.on, .type-picker .type.on {
+  outline: 2px solid #fff; outline-offset: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 22px -2px var(--tc0);
+}
+[data-theme=light] .type-filter .type.on, [data-theme=light] .type-picker .type.on { outline-color: #0f172a; }
 
-/* Textos con degradado → color sólido (el degradado recortado acababa casi negro) */
-.brand b, .dex-hero h1 span { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--red2); }
-.dex-hero h1 span { color: var(--yellow); }
-[data-theme=light] .brand b { color: #ea580c; }
-[data-theme=light] .dex-hero h1 span { color: #ea580c; }
+/* Títulos: color sólido con resplandor (el texto con degradado recortado se oscurecía) */
+.brand b { background: none; -webkit-background-clip: initial; background-clip: initial; color: #ff8a1f; text-shadow: 0 0 18px rgba(255, 106, 31, .55); }
+.dex-hero h1 span { background: none; -webkit-background-clip: initial; background-clip: initial; color: #ffc21a; text-shadow: 0 0 28px rgba(255, 150, 20, .6), 0 0 2px rgba(255, 90, 30, .6); }
+[data-theme=light] .brand b, [data-theme=light] .dex-hero h1 span { color: #ea580c; text-shadow: none; }
 
-/* Pestaña activa, botones principales y selectores */
+/* Pestaña activa, botones principales y selectores: degradado vivo + borde y brillo */
 .tabs button.active, .seg label:has(input:checked), button.primary, button.primary:hover:not(:disabled) {
-  background: rgba(249, 115, 22, .16); color: #ffb37a; border: 1px solid rgba(249, 115, 22, .6);
-  box-shadow: 0 0 18px -8px rgba(249, 115, 22, .9); filter: none;
+  background: linear-gradient(135deg, #ff4d4d, #ff8a1f); color: #fff; border: 1px solid #ffb27a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 20px -6px rgba(255, 99, 46, .95);
 }
-button.primary:hover:not(:disabled) { background: rgba(249, 115, 22, .26); }
-[data-theme=light] .tabs button.active, [data-theme=light] .seg label:has(input:checked),
-[data-theme=light] button.primary, [data-theme=light] button.primary:hover:not(:disabled) {
-  background: #fff1e6; color: #c2410c; border-color: rgba(234, 88, 12, .55); box-shadow: none;
-}
+button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+[data-theme=light] .tabs button.active, [data-theme=light] .seg label:has(input:checked), [data-theme=light] button.primary { border-color: #ea580c; }
 
 /* Multiplicadores de tipo y tabla completa */
-.mult-4   { background: rgba(239, 68, 68, .2);  color: #fca5a5; border: 1px solid rgba(239, 68, 68, .55); }
-.mult-2   { background: rgba(249, 115, 22, .18); color: #fdba74; border: 1px solid rgba(249, 115, 22, .5); }
-.mult-05  { background: rgba(52, 211, 153, .16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, .45); }
-.mult-025 { background: rgba(16, 185, 129, .24); color: #a7f3d0; border: 1px solid rgba(16, 185, 129, .6); }
-.mult-0   { background: rgba(148, 163, 184, .14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, .4); }
-table.typechart td.c2  { background: rgba(52, 211, 153, .18); color: #6ee7b7; box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .45); }
-table.typechart td.c05 { background: rgba(239, 68, 68, .18); color: #fca5a5; box-shadow: inset 0 0 0 1px rgba(239, 68, 68, .45); }
-table.typechart td.c0  { background: rgba(148, 163, 184, .12); color: #94a3b8; box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .35); }
-[data-theme=light] .mult-4, [data-theme=light] table.typechart td.c05 { background: #fee2e2; color: #b91c1c; }
-[data-theme=light] .mult-2 { background: #ffedd5; color: #c2410c; }
-[data-theme=light] .mult-05, [data-theme=light] .mult-025, [data-theme=light] table.typechart td.c2 { background: #d1fae5; color: #047857; }
-[data-theme=light] .mult-0, [data-theme=light] table.typechart td.c0 { background: #e2e8f0; color: #475569; }
+.mult-4, .mult-2, .mult-05, .mult-025, .mult-0, table.typechart td.c2, table.typechart td.c05, table.typechart td.c0 {
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); border: 1px solid var(--mc);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mc) 85%, #0b0f1e), color-mix(in srgb, var(--mc) 55%, #0b0f1e));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 2px 10px -3px var(--mc);
+}
+.mult-4 { --mc: #ff3b3b; } .mult-2 { --mc: #ff8a1f; } .mult-05 { --mc: #22d37a; } .mult-025 { --mc: #10b981; } .mult-0 { --mc: #8b9ab3; }
+table.typechart td.c2 { --mc: #22d37a; } table.typechart td.c05 { --mc: #ff3b3b; } table.typechart td.c0 { --mc: #8b9ab3; }
 
-/* Chip seleccionado: claro sobre oscuro se invertía; mejor tintado */
-.chip.on { background: rgba(250, 204, 21, .14); color: var(--yellow); border-color: rgba(250, 204, 21, .6); }
+/* Chip seleccionado */
+.chip.on { background: linear-gradient(135deg, #ffcf1a, #ff9a1f); color: #2a1600; border-color: #ffe08a; box-shadow: 0 4px 14px -5px rgba(255, 170, 20, .9); }
+
+/* Tarjetas de la Pokédex y cabecera de cada Pokémon: más color */
+.dex-card {
+  border-color: color-mix(in srgb, var(--c1) 45%, transparent);
+  background:
+    radial-gradient(130px 100px at 78% 32%, color-mix(in srgb, var(--c1) 70%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c1) 38%, var(--card-base)) 0%, color-mix(in srgb, var(--c2) 26%, var(--card-base)) 100%);
+  box-shadow: 0 8px 22px -14px color-mix(in srgb, var(--c1) 90%, transparent);
+}
+.dex-card:hover { border-color: color-mix(in srgb, var(--c1) 85%, #fff); box-shadow: 0 16px 34px -12px color-mix(in srgb, var(--c1) 95%, transparent); }
+.hero {
+  border-color: color-mix(in srgb, var(--c1) 60%, transparent);
+  background:
+    radial-gradient(520px 320px at 15% 50%, color-mix(in srgb, var(--c1) 75%, transparent), transparent 70%),
+    radial-gradient(620px 420px at 100% 0%, color-mix(in srgb, var(--c2) 55%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--c1) 40%, var(--hero-base)), color-mix(in srgb, var(--c2) 18%, var(--hero-base)));
+  box-shadow: 0 30px 60px -28px color-mix(in srgb, var(--c1) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+/* Fondo general y tarjetas con un toque de color */
+.bg-deco {
+  background:
+    radial-gradient(900px 520px at 6% -10%, rgba(255, 77, 77, .32), transparent 60%),
+    radial-gradient(820px 520px at 100% 0%, rgba(61, 139, 255, .26), transparent 60%),
+    radial-gradient(760px 620px at 50% 112%, rgba(176, 77, 255, .18), transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+}
+.card { border-color: rgba(255, 255, 255, .11); box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.card h3::before { background: linear-gradient(#ffcc00, #ff4d4d); box-shadow: 0 0 10px rgba(255, 120, 40, .8); }
+[data-theme=light] .card { border-color: rgba(15, 23, 42, .1); }
+
 #toast { color: #f1f5f9; }
-.type-picker:has(.on) .type:not(.on) { opacity: .6; }
+.type-picker:has(.on) .type:not(.on) { opacity: .55; }
+.dex-card .tps .type { min-width: 0; padding: 2px 9px; font-size: 10.5px; letter-spacing: .3px; }
