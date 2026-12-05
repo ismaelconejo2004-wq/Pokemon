@@ -2,7 +2,8 @@
 import {
   dex, esc, allSpecies, getSpecies, typeBadge, iconHTML, spriteImg, STATS, STAT_ES, NATURES, natureLabel, TYPES,
   getLearnset, setsFor, exportSet, exportTeam, importTeam, fillSet, loadTeams, saveTeams, copyText, toast, calcStat,
-  effectiveness, datalist, bus, goTab, toID, statColor,
+  effectiveness, datalist, bus, goTab, toID, statColor, typeVars, catBadge, itemIconHTML, TYPE_ES,
+  MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, NATURE_ES,
 } from './data.js';
 
 let root;
@@ -47,8 +48,8 @@ export function initTeam(el) {
       </div>
       <div>
         <div class="card">
-          <div class="row">
-            <input id="tb-name" class="grow" style="font-size:16px;font-weight:700" placeholder="Nombre del equipo">
+          <div class="row teamhead">
+            <input id="tb-name" class="grow" placeholder="Nombre del equipo">
             <input id="tb-format" list="tb-formats" placeholder="Formato" style="width:220px">
           </div>
           <div class="row" style="margin-top:10px">
@@ -71,7 +72,8 @@ export function initTeam(el) {
     </div>`;
   datalist('tb-formats', FORMATS);
   datalist('tb-species', allSpecies().map(s => s.name));
-  datalist('tb-items', [...dex.items.all()].filter(i => i.exists && !['CAP', 'Custom', 'LGPE'].includes(i.isNonstandard)).map(i => i.name).sort());
+  datalist('tb-items', [...dex.items.all()].filter(i => i.exists && !['CAP', 'Custom', 'LGPE'].includes(i.isNonstandard))
+    .map(i => [itemName(i.name), i.name]).sort((a, b) => a[0].localeCompare(b[0], 'es')));
 
   root.querySelector('#tb-new').addEventListener('click', () => {
     teams.push(blankTeam(teams.length + 1)); activeTeam = teams.length - 1; activeSlot = 0; persist(); render();
@@ -139,11 +141,11 @@ function renderTeamList() {
 
 function renderSlots() {
   root.querySelector('#tb-slots').innerHTML = team().mons.map((m, i) => m ? `
-    <div class="slot${i === activeSlot ? ' active' : ''}" data-slot="${i}">
+    <div class="slot${i === activeSlot ? ' active' : ''}" data-slot="${i}" style="${typeVars(getSpecies(m.species)?.types || ['Normal'])}">
       ${spriteImg(m.species)}
       <div class="name">${esc(m.name || m.species)}</div>
-      <div class="small muted">${esc(m.item || '')}</div>
-    </div>` : `<div class="slot empty${i === activeSlot ? ' active' : ''}" data-slot="${i}" title="Añadir Pokémon">+</div>`).join('');
+      <div class="sub">${m.item ? `${itemIconHTML(m.item)} ${esc(itemName(m.item))}` : '&nbsp;'}</div>
+    </div>` : `<div class="slot empty${i === activeSlot ? ' active' : ''}" data-slot="${i}" title="Añadir Pokémon">+<small>Añadir</small></div>`).join('');
 }
 
 function renderOutput() {
@@ -180,20 +182,24 @@ function renderEditor() {
       <div class="field"><label>Pokémon</label><input id="ed-species" list="tb-species" value="${esc(m.species)}"></div>
       <div class="field"><label>Build Smogon</label><select id="ed-build"><option>Cargando…</option></select></div>
       <div class="field"><label>Mote</label><input id="ed-nick" value="${esc(m.name)}" placeholder="(opcional)"></div>
-      <div class="field"><label>Objeto</label><input id="ed-item" list="tb-items" value="${esc(m.item)}" placeholder="Ninguno"></div>
+      <div class="field"><label>Objeto</label><input id="ed-item" list="tb-items" value="${esc(itemName(m.item))}" placeholder="Ninguno"></div>
+      <div class="hint" id="ed-item-desc">${esc(m.item ? ITEMS.desc(m.item) : '')}</div>
       <div class="field"><label>Habilidad</label><select id="ed-ability">${abilities.map(a =>
-        `<option${a === m.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
+        `<option value="${esc(a)}"${a === m.ability ? ' selected' : ''}>${esc(abilityName(a))}${sp?.abilities?.H === a ? ' (oculta)' : ''}</option>`).join('')}</select></div>
+      <div class="hint" id="ed-abil-desc">${esc(m.ability ? ABILITIES.desc(m.ability) : '')}</div>
       <div class="field"><label>Teratipo</label><select id="ed-tera"><option value="">— (por defecto)</option>${[...TYPES, 'Stellar'].map(t =>
-        `<option value="${t}"${t === m.teraType ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        `<option value="${t}"${t === m.teraType ? ' selected' : ''}>${TYPE_ES[t]}</option>`).join('')}</select></div>
       <div class="field"><label>Naturaleza</label><select id="ed-nature"><option value="">— (Seria)</option>${NATURES.map(n =>
         `<option value="${n.name}"${n.name === m.nature ? ' selected' : ''}>${esc(natureLabel(n.name))}</option>`).join('')}</select></div>
       <div class="field"><label>Nivel</label><input id="ed-level" type="number" min="1" max="100" value="${m.level || 100}" style="width:80px"></div>
       <div class="field"><label>Género / Shiny</label><div class="row">
         <select id="ed-gender"><option value="">Aleatorio</option><option value="M"${m.gender === 'M' ? ' selected' : ''}>♂</option><option value="F"${m.gender === 'F' ? ' selected' : ''}>♀</option></select>
         <label class="small"><input type="checkbox" id="ed-shiny"${m.shiny ? ' checked' : ''}> Shiny</label></div></div>
-      <h3 style="margin-top:14px">Movimientos</h3>
-      ${[0, 1, 2, 3].map(i => `<div class="field"><label>Mov. ${i + 1}</label><input class="ed-move" data-i="${i}" list="tb-moves" value="${esc(m.moves[i] || '')}"></div>`).join('')}
-      <div class="small muted" id="ed-moveinfo"></div>
+      <h3 style="margin-top:18px">Movimientos</h3>
+      ${[0, 1, 2, 3].map(i => `<div class="field"><label>Movimiento ${i + 1}</label><div class="mymove">
+        <input class="ed-move" data-i="${i}" list="tb-moves" value="${esc(moveName(m.moves[i] || ''))}" placeholder="Escribe en castellano o en inglés">
+        <div class="info" data-mi="${i}"></div></div></div>`).join('')}
+      <div class="small" id="ed-moveinfo"></div>
       <div class="row" style="margin-top:12px">
         <button id="ed-copy">Copiar este Pokémon</button>
         <button id="ed-calc">Probar en calculadora</button>
@@ -229,15 +235,19 @@ function wireEditor(m) {
     if (sp && sp.name !== m.species) setTimeout(() => setSpecies(sp.name));
   });
   q('#ed-nick').addEventListener('input', e => { m.name = e.target.value.trim(); changed(true); });
-  q('#ed-item').addEventListener('input', e => { m.item = e.target.value.trim(); changed(true); });
-  q('#ed-ability').addEventListener('change', e => { m.ability = e.target.value; changed(); });
+  q('#ed-item').addEventListener('input', e => {
+    m.item = ITEMS.resolve(e.target.value);
+    q('#ed-item-desc').textContent = m.item ? ITEMS.desc(m.item) : (e.target.value.trim() ? 'Objeto no reconocido.' : '');
+    changed(true);
+  });
+  q('#ed-ability').addEventListener('change', e => { m.ability = e.target.value; q('#ed-abil-desc').textContent = ABILITIES.desc(m.ability); changed(); });
   q('#ed-tera').addEventListener('change', e => { m.teraType = e.target.value; changed(); });
   q('#ed-nature').addEventListener('change', e => { m.nature = e.target.value; paintStats(m); changed(); });
   q('#ed-level').addEventListener('input', e => { m.level = Math.max(1, Math.min(100, +e.target.value || 100)); paintStats(m); changed(); });
   q('#ed-gender').addEventListener('change', e => { m.gender = e.target.value; changed(); });
   q('#ed-shiny').addEventListener('change', e => { m.shiny = e.target.checked; changed(); });
   ed.querySelectorAll('.ed-move').forEach(inp => inp.addEventListener('input', () => {
-    m.moves = [...ed.querySelectorAll('.ed-move')].map(x => x.value.trim()).filter(Boolean);
+    m.moves = [...ed.querySelectorAll('.ed-move')].map(x => MOVES.resolve(x.value)).filter(Boolean);
     moveInfo(m); changed();
   }));
   ed.querySelectorAll('.evrow[data-stat]').forEach(row => {
@@ -301,20 +311,25 @@ async function fillBuilds(m) {
 async function fillMoves(m) {
   const ls = await getLearnset(m.species);
   const names = ls && ls.all.size ? [...ls.all].map(id => dex.moves.get(id).name) : [...dex.moves.all()].filter(x => !x.isNonstandard).map(x => x.name);
-  datalist('tb-moves', names.sort());
+  datalist('tb-moves', names.map(n => [moveName(n), n]).sort((a, b) => a[0].localeCompare(b[0], 'es')));
   moveInfo(m, ls);
 }
 async function moveInfo(m, ls) {
   ls = ls || await getLearnset(m.species);
-  const el = root.querySelector('#ed-moveinfo');
-  if (!el) return;
-  const bad = m.moves.filter(x => ls && ls.all.size && !ls.all.has(toID(x)));
-  const unknown = m.moves.filter(x => !dex.moves.get(x).exists);
-  el.innerHTML = [
-    unknown.length ? `<span style="color:var(--bad)">Movimiento desconocido: ${esc(unknown.join(', '))}</span>` : '',
-    bad.length && !unknown.length ? `<span style="color:var(--accent2)">⚠ Puede que no lo aprenda en Gen ${ls.gen}: ${esc(bad.join(', '))}</span>` : '',
-    m.moves.filter(x => dex.moves.get(x).exists).map(x => { const mv = dex.moves.get(x); return `${typeBadge(mv.type, true)} ${esc(mv.name)} (${mv.basePower || '—'})`; }).join(' · '),
-  ].filter(Boolean).join('<br>');
+  const ed = root.querySelector('#tb-editor');
+  if (!ed || !root.querySelector('#ed-moveinfo')) return;
+  ed.querySelectorAll('.ed-move').forEach(inp => {
+    const info = ed.querySelector(`.info[data-mi="${inp.dataset.i}"]`);
+    const text = inp.value.trim();
+    const en = MOVES.resolve(text);
+    if (!text) { info.innerHTML = ''; return; }
+    if (!en) { info.innerHTML = '<span style="color:var(--bad)">Movimiento no reconocido</span>'; return; }
+    const mv = dex.moves.get(en);
+    const legal = !ls || !ls.all.size || ls.all.has(mv.id);
+    info.innerHTML = `${typeBadge(mv.type, true)} ${catBadge(mv.category)} <span>Pot. ${mv.basePower || '—'} · Prec. ${mv.accuracy === true ? '—' : mv.accuracy + '%'}</span>
+      ${legal ? '' : `<span style="color:var(--yellow)">⚠ puede que no lo aprenda (gen. ${ls.gen})</span>`}
+      <span style="flex-basis:100%">${esc(MOVES.desc(en))}</span>`;
+  });
 }
 
 function setSpecies(name) {
@@ -370,7 +385,7 @@ function renderAnalysis() {
       Se marcan las filas con 3 o más Pokémon débiles. "Cob." indica si algún movimiento del equipo es supereficaz contra ese tipo.</p>
     <h3 style="margin-top:12px">Velocidades</h3>
     ${speeds.map(({m, v}) => `<div class="stat-row"><span>${esc(m.species)}</span><span class="val">${v}</span>
-      <div class="bar"><i style="width:${Math.min(100, v / 5)}%;background:${statColor(v / 2.2)}"></i></div><span class="range">${esc(m.nature || 'Seria')}</span></div>`).join('')}`;
+      <div class="bar"><i style="width:${Math.min(100, v / 5)}%;background:${statColor(v / 2.2)}"></i></div><span class="range">${esc(NATURE_ES[m.nature] || m.nature || 'Seria')}</span></div>`).join('')}`;
 }
 
 // ---------- API para otras secciones ----------

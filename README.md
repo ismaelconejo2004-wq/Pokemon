@@ -16,19 +16,23 @@ Web con todo lo necesario para jugar y montar equipos competitivos de Pokémon, 
    **copia el equipo en formato Showdown** con un clic. También importa equipos pegando texto.
    Incluye análisis de debilidades, cobertura ofensiva y velocidades del equipo.
 
-## Uso
+## Estructura
+
+- `app/` – código fuente (HTML, JS y CSS) y `app/i18n-es.json` con las traducciones.
+- `index.html` + `assets/` (en la raíz) – **web ya compilada**, lista para GitHub Pages
+  (Settings → Pages → rama `Main`, carpeta `/ (root)`).
+- `scripts/build-i18n.mjs` – regenera las traducciones al castellano desde PokéAPI.
+
+## Desarrollo
 
 ```bash
 npm install
-npm run dev      # servidor de desarrollo en http://localhost:5173
-npm run build    # genera la web estática en dist/
-npm run preview  # sirve dist/ para probar el build
+npm run dev      # servidor de desarrollo
+npm run build    # compila la web en la raíz (index.html + assets/)
+npm run i18n     # vuelve a descargar las traducciones de PokéAPI
 ```
 
-### Publicarla en GitHub Pages
-
-El workflow `.github/workflows/deploy.yml` publica la web al hacer push a `main`.
-Hay que activarlo una vez en **Settings → Pages → Source: GitHub Actions**.
+Después de cambiar algo en `app/`, ejecuta `npm run build` y sube también `index.html` y `assets/`.
 
 ## Datos
 
@@ -36,7 +40,8 @@ Hay que activarlo una vez en **Settings → Pages → Source: GitHub Actions**.
 - Cálculo de daño: [`@smogon/calc`](https://github.com/smogon/damage-calc).
 - Builds: se descargan en vivo de [data.pkmn.cc](https://data.pkmn.cc) (análisis de Smogon, incluida Gen 9);
   si no hay conexión, se usan las de `@smogon/sets` incluidas en la web (Gen 1-8).
-- Sprites e iconos: servidor de sprites de Pokémon Showdown (`@pkmn/img`).
+- Sprites e iconos: servidor de sprites de Pokémon Showdown (`@pkmn/img`) e ilustraciones oficiales de PokéAPI.
+- Nombres y descripciones en castellano (España) de movimientos, habilidades y objetos: [PokéAPI](https://github.com/PokeAPI/pokeapi).
 
-Los nombres de Pokémon, movimientos, objetos y habilidades están en inglés a propósito: es lo que
-entiende el importador de Pokémon Showdown.
+Toda la web muestra movimientos, habilidades y objetos en castellano y acepta escribirlos en castellano o en inglés.
+El texto que se copia para Pokémon Showdown sale en inglés porque es el único idioma que entiende su importador.

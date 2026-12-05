@@ -3,8 +3,15 @@
 import {calculate, Generations, Pokemon, Move, Field} from '@smogon/calc';
 import {
   esc, typeBadge, catBadge, spriteImg, STATS, STAT_SHORT, getSets, importTeam, loadTeams, datalist, bus, goTab,
-  toast, natureLabel, TYPES, toID,
+  toast, natureLabel, TYPES, TYPE_ES, toID, typeVars, TYPE_COLORS, MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName,
+  translateCalcDesc,
 } from './data.js';
+
+// Los campos muestran nombres en castellano, pero el motor trabaja con los nombres en inglés.
+const resolveIn = (table, text, exists) => {
+  const en = table.resolve(text);
+  return en && exists(en) ? en : '';
+};
 
 let root;
 let genNum = 9;
@@ -132,7 +139,7 @@ function panelHTML(s) {
       <div class="row" style="margin:4px 0 8px"><button class="small primary impok">Cargar</button><button class="small impcancel">Cancelar</button></div></div>
     <div class="field"><label>Nivel</label><input type="number" class="level" min="1" max="100" value="100" style="width:80px"></div>
     <div class="field g9"><label>Teratipo</label><div class="row">
-      <select class="tera">${opts([['', '—'], ...[...TYPES, 'Stellar'].map(t => [t, t])])}</select>
+      <select class="tera">${opts([['', '—'], ...[...TYPES, 'Stellar'].map(t => [t, TYPE_ES[t]])])}</select>
       <label class="small"><input type="checkbox" class="teraon"> Teracristalizado</label></div></div>
     <table class="stats"><thead><tr><th></th><th>Base</th><th>IVs</th><th>EVs</th><th>Mejora</th><th>Total</th></tr></thead><tbody>
       ${STATS.map(k => `<tr data-stat="${k}"><td>${STAT_SHORT[k]}</td><td class="base"></td>
@@ -145,7 +152,9 @@ function panelHTML(s) {
     <div class="field g3"><label>Naturaleza</label><select class="nature"></select></div>
     <div class="field g3"><label>Habilidad</label><div class="row"><input class="ability grow" list="calc-abil-${s}">
       <label class="small" title="Activa habilidades condicionales (Paleosíntesis, Absorbe Fuego...)"><input type="checkbox" class="abilon"> Activa</label></div></div>
+    <div class="desc-line g3 abil-desc"></div>
     <div class="field g2"><label>Objeto</label><input class="item" list="calc-items" placeholder="Ninguno"></div>
+    <div class="desc-line g2 item-desc"></div>
     <div class="field"><label>Estado</label><select class="status">${opts(STATUS)}</select></div>
     <div class="field"><label>PS actuales</label><div><div class="row"><input type="number" class="hp" min="0" max="100" value="100" style="width:70px"> %
       <span class="small muted hptext"></span></div><div class="hpbar"><i style="width:100%"></i></div></div></div>
@@ -164,8 +173,9 @@ function setGen(n, silent = false) {
   gen = Generations.get(n);
   root.querySelector('#calc-gen').value = String(n);
   datalist('calc-species', [...gen.species].map(s => s.name).sort());
-  datalist('calc-moves', [...gen.moves].map(m => m.name).filter(m => m !== '(No Move)').sort());
-  datalist('calc-items', [...gen.items].map(i => i.name).sort());
+  datalist('calc-moves', [...gen.moves].filter(m => m.name !== '(No Move)').map(m => [moveName(m.name), m.name])
+    .sort((a, b) => a[0].localeCompare(b[0], 'es')));
+  datalist('calc-items', [...gen.items].map(i => [itemName(i.name), i.name]).sort((a, b) => a[0].localeCompare(b[0], 'es')));
   const natures = [...gen.natures].sort((a, b) => a.name.localeCompare(b.name));
   root.querySelectorAll('.g9').forEach(e => e.classList.toggle('hidden', n < 9));
   root.querySelectorAll('.g3').forEach(e => e.classList.toggle('hidden', n < 3));
@@ -276,8 +286,8 @@ function loadPanel(s, set, refreshSets) {
   p.querySelector('.species').value = sp.name;
   p.querySelector('.level').value = set.level || 100;
   p.querySelector('.nature').value = set.nature || 'Hardy';
-  p.querySelector('.ability').value = set.ability || sp.abilities?.[0] || '';
-  p.querySelector('.item').value = set.item || '';
+  p.querySelector('.ability').value = abilityName(set.ability || sp.abilities?.[0] || '');
+  p.querySelector('.item').value = itemName(set.item || '');
   p.querySelector('.tera').value = set.teraType || '';
   p.querySelector('.teraon').checked = false;
   p.querySelector('.abilon').checked = false;
@@ -291,7 +301,7 @@ function loadPanel(s, set, refreshSets) {
     if (b) b.value = '0';
   }
   p.querySelectorAll('.movefield').forEach((mf, i) => {
-    mf.querySelector('.move').value = set.moves?.[i] || '';
+    mf.querySelector('.move').value = moveName(set.moves?.[i] || '');
     mf.querySelector('.crit').checked = false;
   });
   if (refreshSets) refreshSetSelect(s, sp.name).then(() => { p.querySelector('.setsel').value = ''; });
@@ -304,8 +314,9 @@ function readPanel(s) {
   const q = c => p.querySelector(c);
   const set = {
     species: p.dataset.species, level: Math.max(1, Math.min(100, +q('.level').value || 100)),
-    nature: genNum >= 3 ? q('.nature').value : undefined, ability: genNum >= 3 ? q('.ability').value.trim() : undefined,
-    item: genNum >= 2 ? q('.item').value.trim() : undefined, teraType: q('.tera').value,
+    nature: genNum >= 3 ? q('.nature').value : undefined,
+    ability: genNum >= 3 ? resolveIn(ABILITIES, q('.ability').value, n => gen.abilities.get(toID(n))) : undefined,
+    item: genNum >= 2 ? resolveIn(ITEMS, q('.item').value, n => gen.items.get(toID(n))) : undefined, teraType: q('.tera').value,
     evs: {}, ivs: {}, boosts: {}, moves: [], crits: [], hits: [],
     teraOn: genNum >= 9 && q('.teraon').checked && !!q('.tera').value, abilityOn: q('.abilon').checked,
     status: q('.status').value, hpPct: Math.max(0, Math.min(100, +q('.hp').value)),
@@ -318,7 +329,7 @@ function readPanel(s) {
     if (b) set.boosts[k] = +b.value;
   }
   p.querySelectorAll('.movefield').forEach(mf => {
-    set.moves.push(mf.querySelector('.move').value.trim());
+    set.moves.push(resolveIn(MOVES, mf.querySelector('.move').value, n => gen.moves.get(toID(n))));
     set.crits.push(mf.querySelector('.crit').checked);
     const h = mf.querySelector('.hits');
     set.hits.push(h.classList.contains('hidden') ? undefined : +h.value);
@@ -341,12 +352,13 @@ function applyExtras(s, set) {
 
 function updateMoveInfo(s) {
   panels[s].querySelectorAll('.movefield').forEach(mf => {
-    const name = mf.querySelector('.move').value.trim();
+    const name = resolveIn(MOVES, mf.querySelector('.move').value, n => gen.moves.get(toID(n)));
     const info = mf.querySelector('.info');
     const hits = mf.querySelector('.hits');
     const m = name && gen.moves.get(toID(name));
     if (!m) { info.innerHTML = ''; hits.classList.add('hidden'); return; }
-    info.innerHTML = `${typeBadge(m.type, true)} ${catBadge(m.category)} Pot. ${m.basePower || '—'}`;
+    info.innerHTML = `${typeBadge(m.type, true)} ${catBadge(m.category)} <span>Pot. ${m.basePower || '—'}</span>
+      <span title="${esc(MOVES.desc(m.name))}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">· ${esc(MOVES.desc(m.name))}</span>`;
     const mh = m.multihit;
     if (Array.isArray(mh) || (typeof mh === 'number' && mh > 1 && toID(m.name) === 'populationbomb')) {
       const [lo, hi] = Array.isArray(mh) ? mh : [1, mh];
@@ -428,12 +440,16 @@ function recalc() {
   for (const s of [1, 2]) {
     root.querySelector(`#res${s}-title`).textContent = `Movimientos de ${sets[s].species} (P${s})`;
     root.querySelector('#res' + s).innerHTML = results[s].map((r, i) => {
-      if (!r) return `<button class="movebtn" disabled><span class="muted">—</span></button>`;
+      if (!r) return `<button class="movebtn" disabled><span class="mtop"><span class="muted">—</span></span></button>`;
       const [lo, hi] = safeRange(r);
       const hp = r.defender.maxHP();
       const pc = x => (Math.floor(x * 1000 / hp) / 10).toFixed(1);
       const pct = hp ? `${pc(lo)} – ${pc(hi)}%` : '';
-      return `<button class="movebtn${selectedMove[s] === i ? ' selected' : ''}" data-move="${i}"><span>${esc(r.move.name)}</span><span class="pct">${pct}</span></button>`;
+      const w = hp ? Math.min(100, hi / hp * 100) : 0;
+      const col = hi >= hp ? 'var(--bad)' : hi * 2 >= hp ? '#fb923c' : 'var(--good)';
+      return `<button class="movebtn${selectedMove[s] === i ? ' selected' : ''}" data-move="${i}">
+        <span class="mtop"><span>${esc(moveName(r.move.name))}</span><span class="pct">${pct}</span></span>
+        <span class="dmgbar"><i style="width:${w}%;background:${col}"></i></span></button>`;
     }).join('');
   }
   // Resultado principal
@@ -451,13 +467,17 @@ function recalc() {
   const main = root.querySelector('#calc-main');
   const spe1 = finalSpeed(mons[1], sets[1], f.side1), spe2 = finalSpeed(mons[2], sets[2], f.side2);
   const speedTxt = spe1 === spe2 ? `Empate de velocidad (${spe1})`
-    : `${spe1 > spe2 ? sets[1].species : sets[2].species} es más rápido (${Math.max(spe1, spe2)} vs ${Math.min(spe1, spe2)})`;
+    : `${spe1 > spe2 ? sets[1].species : sets[2].species} es más rápido (${Math.max(spe1, spe2)} contra ${Math.min(spe1, spe2)})`;
   if (!r) { main.innerHTML = `<div class="muted">Añade movimientos para ver el cálculo.</div><div class="rolls">${esc(speedTxt)}</div>`; return; }
   let desc;
-  try { desc = r.fullDesc(); } catch { desc = `${r.move.name}: sin daño.`; }
+  try {
+    const names = [r.move.name, r.attacker.item, r.defender.item, r.attacker.ability, r.defender.ability].filter(Boolean)
+      .map(n => [n, moveName(n) !== n ? moveName(n) : itemName(n) !== n ? itemName(n) : abilityName(n)]);
+    desc = translateCalcDesc(r.fullDesc(), names).replace(/Tera (\w+)/g, (_, t) => `Tera ${TYPE_ES[t] || t}`);
+  } catch { desc = `${moveName(r.move.name)}: no hace daño.`; }
   main.innerHTML = `<div class="desc">${esc(desc)}</div>
     <div class="rolls">Tiradas de daño: (${esc(flatDamage(r).join(', '))})</div>
-    <div class="rolls">⚡ ${esc(speedTxt)} <span class="muted">(incluye mejoras, Pañuelo Elegido, Viento Afín y parálisis)</span></div>`;
+    <div class="speed">⚡ ${esc(speedTxt)} <span class="muted small">(incluye mejoras, Pañuelo Elegido, Viento Afín y parálisis)</span></div>`;
 }
 
 function safeRange(r) {
@@ -483,7 +503,7 @@ function paintPanel(s, mon, set) {
   const spr = p.querySelector('.spr');
   if (spr.dataset.species !== sp.name) { spr.dataset.species = sp.name; spr.innerHTML = spriteImg(sp.name); }
   p.querySelector('.types').innerHTML = set.teraOn
-    ? `${typeBadge(set.teraType, true)} <span class="small muted">Teracristalizado (antes: ${sp.types.join(' / ')})</span>`
+    ? `${typeBadge(set.teraType, true)} <span class="small muted">Teracristalizado (antes: ${sp.types.map(t => TYPE_ES[t] || t).join(' / ')})</span>`
     : mon.types.map(t => typeBadge(t, true)).join('');
   const nat = genNum >= 3 ? gen.natures.get(toID(set.nature)) : null;
   let evTotal = 0;
@@ -504,9 +524,12 @@ function paintPanel(s, mon, set) {
   const cur = mon.curHP();
   p.querySelector('.hptext').textContent = `${cur} / ${max} PS`;
   p.querySelector('.hpbar i').style.width = (cur / max * 100) + '%';
-  p.querySelector('.hpbar i').style.background = cur / max > .5 ? 'var(--good)' : cur / max > .2 ? 'var(--accent2)' : 'var(--bad)';
+  p.querySelector('.hpbar i').style.background = cur / max > .5 ? 'var(--good)' : cur / max > .2 ? 'var(--yellow)' : 'var(--bad)';
   const abil = [...new Set(Object.values(sp.abilities || {}))];
-  datalist('calc-abil-' + s, abil.length ? abil : []);
+  datalist('calc-abil-' + s, abil.map(a => [abilityName(a), a]));
+  p.style.cssText = typeVars(set.teraOn ? [set.teraType] : mon.types);
+  p.querySelector('.abil-desc').textContent = set.ability ? ABILITIES.desc(set.ability) : '';
+  p.querySelector('.item-desc').textContent = set.item ? ITEMS.desc(set.item) : '';
 }
 
 // ---------- API para otras secciones ----------

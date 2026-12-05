@@ -1,7 +1,13 @@
 import {defineConfig} from 'vite';
 
-// base relativa: permite abrir el build desde cualquier ruta (GitHub Pages, carpeta local...)
+// El código fuente vive en app/ y la web compilada se genera en la raíz del repositorio
+// (index.html + assets/), que es lo que sirve GitHub Pages desde la rama Main.
 export default defineConfig({
+  root: 'app',
   base: './',
-  build: {chunkSizeWarningLimit: 4000},
+  build: {
+    outDir: '..',
+    emptyOutDir: false,
+    chunkSizeWarningLimit: 4000,
+  },
 });

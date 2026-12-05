@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PokéTools — Pokédex, Calculadora de daño y Team Builder</title>
+  <meta name="description" content="Pokédex en castellano con builds competitivas, calculadora de daño y Team Builder compatible con Pokémon Showdown." />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23fff' stroke='%23111' stroke-width='8'/><path d='M4 50a46 46 0 0 1 92 0z' fill='%23ef4444' stroke='%23111' stroke-width='8'/><circle cx='50' cy='50' r='13' fill='%23fff' stroke='%23111' stroke-width='8'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg-deco" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="#pokedex">
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="44" fill="#fff"/>
+        <path d="M6 50a44 44 0 0 1 88 0z" fill="#ef4444"/>
+        <rect x="6" y="45" width="88" height="10" fill="#111827"/>
+        <circle cx="50" cy="50" r="44" fill="none" stroke="#111827" stroke-width="7"/>
+        <circle cx="50" cy="50" r="15" fill="#fff" stroke="#111827" stroke-width="7"/>
+        <circle cx="50" cy="50" r="6" fill="#e5e7eb"/>
+      </svg>
+      <span>Poké<b>Tools</b></span>
+    </a>
+    <nav class="tabs" id="tabs">
+      <button data-tab="pokedex" class="active">
+        <svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 4.4 12.4l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0 0 11 4zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>
+        <span>Pokédex</span></button>
+      <button data-tab="calc">
+        <svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+        <span>Calculadora</span></button>
+      <button data-tab="team">
+        <svg viewBox="0 0 24 24"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.7 0-1.4.1-2 .3 1.2.9 2 2.2 2 3.7v2h6v-2c0-2.2-2.7-4-6-4z"/></svg>
+        <span>Team Builder</span></button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-pokedex" class="tab active"></section>
+    <section id="tab-calc" class="tab"></section>
+    <section id="tab-team" class="tab"></section>
+  </main>
+  <footer class="footer-note">
+    Datos de Pokémon Showdown, Smogon y PokéAPI · Pokémon y sus nombres son marcas de Nintendo, Game Freak y The Pokémon Company. Web hecha por fans.
+  </footer>
+  <div id="toast"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 import {Dex} from '@pkmn/dex';
 import {Sprites, Icons} from '@pkmn/img';
 import {Sets, Team} from '@pkmn/sets';
+export {MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, evoCondition, translateCalcDesc} from './i18n.js';
 
 export const dex = Dex.forGen(9);
 export const toID = s => ('' + (s ?? '')).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -30,12 +31,23 @@ export const NATURE_ES = {
 export function natureLabel(n) {
   const nat = typeof n === 'string' ? dex.natures.get(n) : n;
   const mods = nat.plus ? ` (+${STAT_SHORT[nat.plus]} −${STAT_SHORT[nat.minus]})` : ' (neutra)';
-  return `${nat.name} / ${NATURE_ES[nat.name] || nat.name}${mods}`;
+  return `${NATURE_ES[nat.name] || nat.name} (${nat.name})${mods}`;
 }
 
 export const esc = s => ('' + (s ?? '')).replace(/[&<>"']/g, c => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
+export const TYPE_COLORS = {
+  Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3',
+  Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119',
+  Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef',
+  Stellar: '#40b5a5', '???': '#68a090',
+};
+/** Variables CSS --c1/--c2 con los colores de los tipos (para degradados). */
+export function typeVars(types) {
+  const [a, b = a] = types;
+  return `--c1:${TYPE_COLORS[a] || '#888'};--c2:${TYPE_COLORS[b] || '#888'}`;
+}
 export function typeBadge(t, small = false) {
   return `<span class="type t-${esc(t)}${small ? ' sm' : ''}" title="${esc(t)}">${esc(TYPE_ES[t] || t)}</span>`;
 }
@@ -59,7 +71,24 @@ export function spriteURLs(species) {
   try { urls.push(Sprites.getPokemon(species, {gen: 'ani'}).url); } catch {}
   try { urls.push(Sprites.getPokemon(species, {gen: 'gen5'}).url); } catch {}
   try { urls.push(Sprites.getDexPokemon(species).url); } catch {}
+  // Respaldo: sprites de PokéAPI (sólo formas base, indexadas por número de Pokédex).
+  const sp = dex.species.get(species);
+  if (sp?.exists && !sp.forme && sp.num > 0) urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${sp.num}.png`);
   return [...new Set(urls)];
+}
+// Ilustración oficial (PokéAPI) para las formas base; para el resto, sprites de Showdown.
+export function artworkURLs(species) {
+  const sp = dex.species.get(species);
+  const urls = [];
+  if (sp?.exists && !sp.forme && sp.num > 0) {
+    urls.push(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${sp.num}.png`);
+  }
+  try { urls.push(Sprites.getDexPokemon(species).url); } catch {}
+  return [...new Set([...urls, ...spriteURLs(species)])];
+}
+export function artworkImg(species, attrs = '') {
+  const urls = artworkURLs(species);
+  return `<img src="${esc(urls[0])}" data-fallback="${esc(JSON.stringify(urls.slice(1)))}" alt="${esc(species)}" ${attrs} onerror="window.__spriteFallback(this)">`;
 }
 export function spriteImg(species, attrs = '') {
   const urls = spriteURLs(species);
@@ -315,12 +344,15 @@ export async function copyText(text) {
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast('Copiado al portapapeles ✔');
+  toast('¡Copiado al portapapeles!');
 }
+/** values: lista de cadenas o de pares [valor, etiqueta] (la etiqueta también sirve para buscar). */
 export function datalist(id, values) {
   let dl = document.getElementById(id);
   if (!dl) { dl = document.createElement('datalist'); dl.id = id; document.body.appendChild(dl); }
-  dl.innerHTML = values.map(v => `<option value="${esc(v)}"></option>`).join('');
+  dl.innerHTML = values.map(v => Array.isArray(v)
+    ? `<option value="${esc(v[0])}"${v[1] && v[1] !== v[0] ? ` label="${esc(v[1])}"` : ''}></option>`
+    : `<option value="${esc(v)}"></option>`).join('');
   return id;
 }
 export const bus = new EventTarget();
