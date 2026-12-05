@@ -96,15 +96,32 @@ document.getElementById('install-btn').addEventListener('click', async () => {
 const start = location.hash.slice(1).split('/')[0] || 'pokedex';
 show(start);
 
-// Móvil: algunos navegadores de Android (barra de navegación con botones) dibujan la página
-// por debajo de la barra del sistema. Medimos la parte tapada y subimos la barra de pestañas.
-function fitNavLift() {
+// Móvil: en Android, la app instalada puede dibujarse a pantalla completa por detrás de la
+// barra de estado y de la barra de navegación sin informar de su tamaño (env() = 0).
+// Detectamos ese caso y reservamos el hueco para que la cabecera y las pestañas se vean enteras.
+function readEnvInsets() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;'
+    + 'padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const r = {top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0};
+  probe.remove();
+  return r;
+}
+function fitSafeArea() {
+  const root = document.documentElement.style;
+  const env = readEnvInsets();
   const vv = window.visualViewport;
   const hidden = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  document.documentElement.style.setProperty('--nav-lift', Math.round(hidden) + 'px');
+  const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches;
+  const android = /Android/i.test(navigator.userAgent);
+  // A pantalla completa la ventana mide casi lo mismo que la pantalla física.
+  const edgeToEdge = installed && android && !env.top && !env.bottom && window.innerHeight >= screen.height - 30;
+  root.setProperty('--safe-top', (edgeToEdge ? 36 : 0) + 'px');
+  root.setProperty('--nav-lift', Math.round(Math.max(hidden, edgeToEdge ? 50 : 0)) + 'px');
 }
-fitNavLift();
-window.addEventListener('resize', fitNavLift);
-window.addEventListener('orientationchange', fitNavLift);
-window.visualViewport?.addEventListener('resize', fitNavLift);
-window.visualViewport?.addEventListener('scroll', fitNavLift);
+fitSafeArea();
+window.addEventListener('resize', fitSafeArea);
+window.addEventListener('orientationchange', () => setTimeout(fitSafeArea, 300));
+window.visualViewport?.addEventListener('resize', fitSafeArea);

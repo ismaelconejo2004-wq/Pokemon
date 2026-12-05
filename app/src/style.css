@@ -572,3 +572,9 @@ tr.detail td { background: var(--surface2); }
 .modal-box { background: var(--bg2); border: 1px solid var(--line2); border-radius: 20px; padding: 22px; max-width: 560px; width: 100%; box-shadow: var(--shadow); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin: 16px 0; }
 kbd { display: inline-block; min-width: 26px; text-align: center; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line2); border-bottom-width: 3px; background: var(--surface2); font: 600 12px ui-monospace, monospace; }
+
+/* Hueco de la barra de estado (Android a pantalla completa; ver fitSafeArea en main.js) */
+.topbar { padding-top: calc(12px + var(--safe-top, 0px) + env(safe-area-inset-top, 0px)); }
+@media (max-width: 720px) { .topbar { padding-top: calc(10px + var(--safe-top, 0px) + env(safe-area-inset-top, 0px)); } }
+/* Samsung Internet sólo desactiva su modo oscuro forzado si la web tiene tema oscuro propio */
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
