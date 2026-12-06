@@ -5,6 +5,7 @@ import {
   typeVars, spriteURLs, MOVES, ABILITIES, ITEMS, moveName, abilityName, itemName, evoCondition, NATURE_ES, TYPE_COLORS,
   speciesES, speciesNameES, searchSpecies, loadEncounters, GROWTH_ES, toast,
 } from './data.js';
+import {evoNotes} from './evo-notes.js';
 import {favorites, isFavorite, toggleFavorite, history as viewHistory, pushHistory, shiny, setShiny} from './prefs.js';
 
 let root, gridEl, detailEl, searchEl, listEl;
@@ -276,18 +277,42 @@ function evoMethod(sp) {
   if (!sp.prevo) return '';
   const parts = [];
   switch (sp.evoType) {
-    case 'trade': parts.push(sp.evoItem ? `Intercambio llevando ${itemName(sp.evoItem)}` : 'Intercambio'); break;
+    case 'trade': parts.push(sp.evoItem ? `Intercambiarlo mientras lleva ${itemName(sp.evoItem)}` : 'Intercambiarlo'); break;
     case 'useItem': parts.push(`Usar ${itemName(sp.evoItem)}`); break;
-    case 'levelFriendship': parts.push('Subir de nivel con amistad alta'); break;
+    case 'levelFriendship': parts.push('Subir de nivel con mucha amistad'); break;
     case 'levelHold': parts.push(`Subir de nivel llevando ${itemName(sp.evoItem)}`); break;
     case 'levelMove': parts.push(`Subir de nivel conociendo ${moveName(sp.evoMove)}`); break;
     case 'levelExtra': parts.push('Subir de nivel'); break;
     case 'other': break;
-    default: if (sp.evoLevel) parts.push(`Nivel ${sp.evoLevel}`);
+    default: if (sp.evoLevel) parts.push(`Subir al nivel ${sp.evoLevel}`);
   }
   if (sp.evoType && sp.evoLevel) parts.push(`(desde el nivel ${sp.evoLevel})`);
-  if (sp.evoCondition) parts.push((parts.length ? '· ' : '') + evoCondition(sp.evoCondition));
+  if (sp.evoCondition) parts.push(evoCondition(sp.evoCondition));
   return parts.join(' ') || 'Método especial';
+}
+
+// Notas generales según el tipo de método (se suman a las de evo-notes.js).
+function evoGeneralNotes(sp) {
+  const n = [];
+  if (sp.evoType === 'trade') {
+    if (['Alakazam', 'Machamp', 'Golem', 'Gengar'].includes(sp.name)) n.push('En Leyendas: Arceus se usa el Cordón Unión en lugar de intercambiarlo.');
+    if (sp.evoItem) n.push('El objeto se consume al evolucionar.');
+  }
+  if (sp.evoType === 'levelFriendship') n.push('Amistad de 160 o más (220 antes de la 8.ª generación). Sube combatiendo, caminando, con bayas que la aumentan, masajes o una Bola Lujo.');
+  if (sp.evoType === 'levelHold') n.push('El objeto se consume al evolucionar.');
+  if (sp.evoType === 'levelMove') n.push('Vale con subirlo un nivel (o darle un Caramelo Raro) cuando ya conoce el movimiento.');
+  if (sp.evoType === 'useItem') n.push('El objeto se usa desde la mochila y se gasta.');
+  return n;
+}
+
+function evoDetails(sp) {
+  const extra = evoNotes(sp);
+  return {text: extra.text || evoMethod(sp), notes: [...extra.notes, ...evoGeneralNotes(sp)]};
+}
+
+function evoHTML(s) {
+  const d = evoDetails(s);
+  return `<div class="method">${esc(d.text)}</div>${d.notes.length ? `<ul class="evo-notes">${d.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
 }
 
 function renderEvolutions(sp) {
@@ -307,7 +332,7 @@ function renderEvolutions(sp) {
     ${i ? '<span class="evo-arrow">➜</span>' : ''}
     <div class="evo-stage">${st.map(s => `
       <div class="evo-node${s.name === sp.name ? ' current' : ''}" data-goto="${esc(s.name)}">
-        ${spriteImg(s.name)}<div><b>${esc(s.name)}</b>${i ? `<div class="method">${esc(evoMethod(s))}</div>` : '<div class="method">Forma base</div>'}</div>
+        ${spriteImg(s.name)}<div><b>${esc(s.name)}</b>${i ? evoHTML(s) : '<div class="method">Forma base</div>'}</div>
       </div>`).join('')}
     </div>`).join('')}</div>`;
 }
