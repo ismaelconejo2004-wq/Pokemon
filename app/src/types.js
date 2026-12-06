@@ -1,5 +1,5 @@
 // Pestaña "Tipos": tabla de tipos interactiva (defensa, ataque y tabla completa).
-import {TYPES, TYPE_ES, typeBadge, effectiveness, allSpecies, iconHTML, esc, bus} from './data.js';
+import {TYPES, TYPE_ES, typeBadge, effectiveness, allSpecies, iconHTML, esc, bus, NATURES, NATURE_ES, STAT_ES, STAT_SHORT} from './data.js';
 
 let root;
 let mode = 'def';
@@ -10,11 +10,12 @@ export function initTypes(el) {
   root = el;
   root.innerHTML = `
     <div class="page-title">
-      <div><h1>Tabla de tipos</h1><p>Elige tipos para ver al momento qué les afecta, o qué tipo te conviene usar.</p></div>
+      <div><h1 id="tt-title">Tabla de tipos</h1><p id="tt-sub">Elige tipos para ver al momento qué les afecta, o qué tipo te conviene usar.</p></div>
       <div class="seg" id="tt-mode">
         <label><input type="radio" name="ttmode" value="def" checked>Defensa</label>
         <label><input type="radio" name="ttmode" value="atk">Ataque</label>
         <label><input type="radio" name="ttmode" value="chart">Tabla completa</label>
+        <label><input type="radio" name="ttmode" value="natures">Naturalezas</label>
       </div>
     </div>
     <div id="tt-body"></div>`;
@@ -32,6 +33,8 @@ export function initTypes(el) {
     }
     const sp = e.target.closest('[data-species]');
     if (sp) bus.dispatchEvent(new CustomEvent('dex-open', {detail: sp.dataset.species}));
+    const nc = e.target.closest('[data-nature]');
+    if (nc) { natSel = natSel === nc.dataset.nature ? '' : nc.dataset.nature; render(); return; }
     const cell = e.target.closest('[data-cell]');
     if (cell) {
       const [a, d] = cell.dataset.cell.split('|');
@@ -52,6 +55,12 @@ const MULT = [[4, '×4', 'mult-4', 'Muy débil'], [2, '×2', 'mult-2', 'Débil']
 function render() {
   const body = root.querySelector('#tt-body');
   root.querySelectorAll('.type-picker').forEach(x => x.remove());
+  const natMode = mode === 'natures';
+  root.querySelector('#tt-title').textContent = natMode ? 'Tabla de naturalezas' : 'Tabla de tipos';
+  root.querySelector('#tt-sub').textContent = natMode
+    ? 'Qué estadística sube (+10 %) y cuál baja (−10 %) cada naturaleza, y para qué suele usarse.'
+    : 'Elige tipos para ver al momento qué les afecta, o qué tipo te conviene usar.';
+  if (natMode) { body.innerHTML = natures(); return; }
   if (mode === 'chart') { body.innerHTML = chart(); return; }
   if (mode === 'def') {
     const res = Object.fromEntries(TYPES.map(a => [a, effectiveness(a, defSel)]));
@@ -95,4 +104,63 @@ function chart() {
         return `<td class="${cls(v)}" data-cell="${a}|${d}" title="${TYPE_ES[a]} → ${TYPE_ES[d]}: ×${v}">${lab(v)}</td>`;
       }).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="small muted" style="margin-bottom:0">Pulsa una casilla para ver las debilidades de ese tipo defensor.</p></div>`;
+}
+
+// ---------- Naturalezas ----------
+let natSel = '';
+const NAT_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
+// Sabor que le gusta (stat que sube) / no le gusta (stat que baja)
+const FLAVOR = {atk: 'Picante', def: 'Ácido', spa: 'Seco', spd: 'Amargo', spe: 'Dulce'};
+const NAT_USE = {
+  Adamant: 'Atacantes físicos que no necesitan velocidad extra (o con Pañuelo Elegido / Danza Dragón).',
+  Jolly: 'Atacantes físicos rápidos que quieren superar en velocidad a sus rivales.',
+  Modest: 'Atacantes especiales que priorizan la potencia.',
+  Timid: 'Atacantes especiales rápidos.',
+  Bold: 'Muros físicos que no atacan con movimientos físicos.',
+  Impish: 'Muros físicos con ataques físicos.',
+  Calm: 'Muros especiales que no atacan con movimientos físicos.',
+  Careful: 'Muros especiales con ataques físicos.',
+  Brave: 'Atacantes físicos lentos, ideales en Espacio Raro.',
+  Quiet: 'Atacantes especiales lentos, ideales en Espacio Raro.',
+  Relaxed: 'Muros físicos lentos o para Espacio Raro.',
+  Sassy: 'Muros especiales lentos o para Espacio Raro.',
+  Naive: 'Atacantes mixtos rápidos que usan ataques físicos (bajan Def. Esp.).',
+  Hasty: 'Atacantes mixtos rápidos que usan ataques especiales (bajan Def.).',
+  Lonely: 'Atacantes mixtos (poco habitual).',
+  Mild: 'Atacantes mixtos especiales (poco habitual).',
+  Rash: 'Atacantes mixtos especiales (poco habitual).',
+  Naughty: 'Atacantes mixtos físicos (poco habitual).',
+  Gentle: 'Poco habitual en competitivo.', Lax: 'Poco habitual en competitivo.',
+};
+
+function natures() {
+  const byPair = {};
+  for (const n of NATURES) if (n.plus) byPair[n.plus + '|' + n.minus] = n;
+  const neutral = NATURES.filter(n => !n.plus);
+  const sel = NATURES.find(n => n.name === natSel);
+  const cell = n => `<button class="nat-cell${n.name === natSel ? ' on' : ''}${sel && sel.plus && (n.plus === sel.plus || n.minus === sel.minus) && n !== sel ? ' rel' : ''}" data-nature="${n.name}">
+      <b>${esc(NATURE_ES[n.name] || n.name)}</b><span>${esc(n.name)}</span></button>`;
+  const grid = `<div class="table-wrap nat-wrap"><table class="natgrid">
+    <thead><tr><th class="corner"><span class="lg">Sube ↓ / Baja →</span><span class="sm"></span></th>${NAT_STATS.map(st => `<th class="minus"><span class="lg">−${esc(STAT_ES[st])}</span><span class="sm">−${esc(STAT_SHORT[st])}</span></th>`).join('')}</tr></thead>
+    <tbody>${NAT_STATS.map(up => `<tr><th class="plus"><span class="lg">+${esc(STAT_ES[up])}</span><span class="sm">+${esc(STAT_SHORT[up])}</span></th>${NAT_STATS.map(down => {
+      if (up === down) { const n = neutral.find(x => x.name === {atk: 'Hardy', def: 'Docile', spa: 'Bashful', spd: 'Quirky', spe: 'Serious'}[up]); return `<td class="diag">${n ? cell(n) : ''}</td>`; }
+      return `<td>${cell(byPair[up + '|' + down])}</td>`;
+    }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const detail = sel ? `<div class="nat-detail">
+      <h4>${esc(NATURE_ES[sel.name])} <span class="muted">(${esc(sel.name)})</span></h4>
+      ${sel.plus ? `<p><span class="nat-up">▲ +10 % ${esc(STAT_ES[sel.plus])}</span> <span class="nat-down">▼ −10 % ${esc(STAT_ES[sel.minus])}</span></p>
+      <p class="small">Sabor favorito: <b>${FLAVOR[sel.plus]}</b> · Sabor que no le gusta: <b>${FLAVOR[sel.minus]}</b></p>
+      <p class="small">${esc(NAT_USE[sel.name] || '')}</p>` : '<p>Naturaleza neutra: no cambia ninguna estadística y no tiene sabores preferidos.</p>'}
+    </div>` : '<p class="muted small" style="margin:12px 0 0">Pulsa una naturaleza para ver sus detalles. Las neutras están en la diagonal.</p>';
+  const popular = ['Adamant', 'Jolly', 'Modest', 'Timid', 'Bold', 'Impish', 'Calm', 'Careful', 'Brave', 'Quiet', 'Relaxed', 'Sassy'];
+  return `
+    <div class="card"><h3>Tabla de naturalezas (fila = sube, columna = baja)</h3>${grid}${detail}</div>
+    <div class="card"><h3>Las más usadas en competitivo</h3>
+      <div class="nat-list">${popular.map(name => { const n = NATURES.find(x => x.name === name); return `
+        <button class="nat-item${name === natSel ? ' on' : ''}" data-nature="${name}">
+          <b>${esc(NATURE_ES[name])}</b> <span class="muted small">${esc(name)}</span>
+          <span class="nat-mods"><span class="nat-up">+${esc(STAT_ES[n.plus])}</span><span class="nat-down">−${esc(STAT_ES[n.minus])}</span></span>
+          <span class="small muted">${esc(NAT_USE[name])}</span></button>`; }).join('')}</div>
+      <p class="small muted" style="margin:12px 0 0">Desde Espada y Escudo puedes cambiar el efecto de la naturaleza con una <b>Menta</b> (la naturaleza original se mantiene, pero las estadísticas cambian como la de la menta). La naturaleza no afecta a los PS.</p>
+    </div>`;
 }
